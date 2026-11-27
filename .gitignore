@@ -370,3 +370,17 @@ FodyWeavers.xsd
 *.user
 *.userosscache
 *.sln.docstates
+
+# >>> workflow-provip (managed block) >>>
+# Workflow scratch + machine-local state are ignored; the three negations below are
+# SHARED team config and must stay after the wildcard or they stop taking effect.
+.workflow-provip/*
+!.workflow-provip/issue-tracker.json
+!.workflow-provip/living-docs.json
+!.workflow-provip/codebase-graph.json
+# Transient Maker/Verifier handoffs (the changes/ audit trails ARE committed).
+docs/technical/.staging/
+docs/business-rules/.staging/
+# Per-feature worktrees; using-worktrees refuses to run unless this is ignored.
+.worktrees/
+# <<< workflow-provip (managed block) <<<
