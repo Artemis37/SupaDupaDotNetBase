@@ -4,11 +4,9 @@ using Agency.Infrastructure.Data;
 using Agency.Infrastructure.Http;
 using Agency.Infrastructure.Repositories;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Shared.Application.Interfaces;
 using Shared.Application.Security;
-using Shared.Infrastructure.Data;
 using Shared.Infrastructure.Extensions;
 using Shared.Infrastructure.Sharding;
 
@@ -60,29 +58,5 @@ public static class ServiceCollectionExtensions
             client.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/");
             client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
         });
-    }
-
-    /// <summary>Creates/migrates every configured shard.</summary>
-    public static async Task InitializeAgencyDatabasesAsync(this IServiceProvider services)
-    {
-        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("Agency.Database");
-        var shardResolver = services.GetRequiredService<IShardResolver>();
-        var factory = services.GetRequiredService<AgencyDbContextFactory>();
-
-        logger.LogInformation("Initializing {ShardCount} agency shard databases...", shardResolver.AllShards.Count);
-
-        foreach (var shard in shardResolver.AllShards)
-        {
-            try
-            {
-                await using var context = factory.Create(shard, AnonymousCurrentUser.Instance);
-                await context.Database.InitializeAsync();
-                logger.LogInformation("Agency shard {ShardName} is ready.", shard.Name);
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Error initializing agency shard {ShardName}", shard.Name);
-            }
-        }
     }
 }

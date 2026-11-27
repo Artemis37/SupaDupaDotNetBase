@@ -1,0 +1,5 @@
+# Manufacturer database (SupaDupaManufacturer). Add new change files to the end of this list; never edit an applied changeset.
+databaseChangeLog:
+  - include:
+      file: changes/001-initial-schema.sql
+      relativeToChangelogFile: true

@@ -39,12 +39,12 @@ public sealed class TestPlatform : IAsyncDisposable
         IdentityApi = new ServiceFactory<Identity.Api.Controllers.AuthController>(With(common, new()
         {
             ["ConnectionStrings:Identity"] = CreateDatabase("identity")
-        }));
+        }), TestSchema.CreateIdentityAsync);
 
         ManufacturerApi = new ServiceFactory<Manufacturer.Api.Controllers.CatalogController>(With(common, new()
         {
             ["ConnectionStrings:Manufacturer"] = CreateDatabase("manufacturer")
-        }));
+        }), TestSchema.CreateManufacturerAsync);
 
         var agencySettings = new Dictionary<string, string>
         {
@@ -57,7 +57,7 @@ public sealed class TestPlatform : IAsyncDisposable
             agencySettings[$"Sharding:Shards:{i}:ConnectionString"] = CreateDatabase(AgencyShardNames[i]);
         }
 
-        AgencyApi = new ServiceFactory<Agency.Api.Controllers.ImportsController>(With(common, agencySettings), services =>
+        AgencyApi = new ServiceFactory<Agency.Api.Controllers.ImportsController>(With(common, agencySettings), TestSchema.CreateAgencyShardsAsync, services =>
         {
             // Route Agency -> Manufacturer calls to the in-memory Manufacturer service.
             services.AddHttpClient<IManufacturerClient, ManufacturerClient>()

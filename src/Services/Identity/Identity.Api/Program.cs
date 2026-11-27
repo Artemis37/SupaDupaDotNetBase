@@ -15,8 +15,6 @@ builder.Services.AddIdentityInfrastructure();
 
 var app = builder.Build();
 
-await app.Services.InitializeIdentityDatabaseAsync();
-
 app.UseServiceDefaults(ServiceTitle);
 
 app.Run();

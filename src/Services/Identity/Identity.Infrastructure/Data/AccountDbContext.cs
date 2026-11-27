@@ -1,6 +1,5 @@
 using Identity.Domain.Models;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Design;
 
 namespace Identity.Infrastructure.Data;
 
@@ -29,20 +28,5 @@ public class AccountDbContext : DbContext
             entity.HasIndex(e => e.Username).IsUnique();
             entity.HasIndex(e => e.TenantId).IsUnique();
         });
-    }
-}
-
-/// <summary>
-/// Used by <c>dotnet ef</c> to create migrations; no database connection is opened.
-/// </summary>
-public class AccountDbContextDesignTimeFactory : IDesignTimeDbContextFactory<AccountDbContext>
-{
-    public AccountDbContext CreateDbContext(string[] args)
-    {
-        var options = new DbContextOptionsBuilder<AccountDbContext>()
-            .UseSqlServer("Server=localhost;Database=SupaDupaIdentity;Trusted_Connection=True;TrustServerCertificate=true;")
-            .Options;
-
-        return new AccountDbContext(options);
     }
 }

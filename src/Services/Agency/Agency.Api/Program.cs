@@ -18,8 +18,6 @@ builder.Services.AddManufacturerClient()
 
 var app = builder.Build();
 
-await app.Services.InitializeAgencyDatabasesAsync();
-
 app.UseServiceDefaults(ServiceTitle);
 
 app.Run();

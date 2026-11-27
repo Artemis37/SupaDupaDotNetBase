@@ -15,8 +15,6 @@ builder.Services.AddManufacturerInfrastructure();
 
 var app = builder.Build();
 
-await app.Services.InitializeManufacturerDatabaseAsync();
-
 app.UseServiceDefaults(ServiceTitle);
 
 app.Run();

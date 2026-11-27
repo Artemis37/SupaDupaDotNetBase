@@ -1,6 +1,5 @@
 using Manufacturer.Domain.Models;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Design;
 using Shared.Application.Security;
 using Shared.Infrastructure.Data;
 
@@ -105,20 +104,5 @@ public class ManufacturerDbContext : AuditableDbContext
                 .HasForeignKey(e => e.VehicleId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
-    }
-}
-
-/// <summary>
-/// Used by <c>dotnet ef</c> to create migrations; no database connection is opened.
-/// </summary>
-public class ManufacturerDbContextDesignTimeFactory : IDesignTimeDbContextFactory<ManufacturerDbContext>
-{
-    public ManufacturerDbContext CreateDbContext(string[] args)
-    {
-        var options = new DbContextOptionsBuilder<ManufacturerDbContext>()
-            .UseSqlServer("Server=localhost;Database=SupaDupaManufacturer;Trusted_Connection=True;TrustServerCertificate=true;")
-            .Options;
-
-        return new ManufacturerDbContext(options, AnonymousCurrentUser.Instance);
     }
 }

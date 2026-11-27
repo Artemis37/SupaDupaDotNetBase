@@ -1,4 +1,4 @@
-# Local stack: SQL Server + Identity, Manufacturer and Agency services.
+# Local stack: SQL Server, the Liquibase schema migrations, and the Identity, Manufacturer and Agency services.
 #
 #   docker compose up --build -d
 #
@@ -15,8 +15,8 @@ name: supadupa
 x-service-defaults: &service-defaults
   restart: unless-stopped
   depends_on:
-    sqlserver:
-      condition: service_healthy
+    db-migrations:
+      condition: service_completed_successfully
 
 x-common-env: &common-env
   ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
@@ -44,6 +44,22 @@ services:
       timeout: 5s
       retries: 12
       start_period: 20s
+
+  # Creates the databases if needed and applies the Liquibase changelogs in src/Database, then exits.
+  # The services start only after it succeeds; they no longer create or migrate their schema.
+  db-migrations:
+    image: supadupa/db-migrations
+    build:
+      context: src/Database
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      DB_HOST: sqlserver
+      DB_PASSWORD: ${MSSQL_SA_PASSWORD:-Password@1}
+      IDENTITY_DB: SupaDupaIdentity
+      MANUFACTURER_DB: SupaDupaManufacturer
+      AGENCY_SHARD_DBS: SupaDupaAgencyShard1 SupaDupaAgencyShard2
 
   identity:
     <<: *service-defaults
@@ -76,8 +92,8 @@ services:
       context: .
       dockerfile: src/Services/Agency/Agency.Api/Dockerfile
     depends_on:
-      sqlserver:
-        condition: service_healthy
+      db-migrations:
+        condition: service_completed_successfully
       manufacturer:
         condition: service_started
     environment:

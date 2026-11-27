@@ -2,7 +2,6 @@ using System.Linq.Expressions;
 using Agency.Domain.Interfaces;
 using Agency.Domain.Models;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Design;
 using Shared.Application.Security;
 using Shared.Infrastructure.Data;
 
@@ -152,21 +151,5 @@ public class AgencyDbContext : AuditableDbContext
                 .HasForeignKey(e => e.AgencyId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
-    }
-}
-
-/// <summary>
-/// Used by <c>dotnet ef</c> to create migrations (the same migrations are applied to every shard);
-/// no database connection is opened.
-/// </summary>
-public class AgencyDbContextDesignTimeFactory : IDesignTimeDbContextFactory<AgencyDbContext>
-{
-    public AgencyDbContext CreateDbContext(string[] args)
-    {
-        var options = new DbContextOptionsBuilder<AgencyDbContext>()
-            .UseSqlServer("Server=localhost;Database=SupaDupaAgencyShard;Trusted_Connection=True;TrustServerCertificate=true;")
-            .Options;
-
-        return new AgencyDbContext(options, AnonymousCurrentUser.Instance);
     }
 }
