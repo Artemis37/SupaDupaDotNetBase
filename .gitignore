@@ -370,6 +370,3 @@ FodyWeavers.xsd
 *.user
 *.userosscache
 *.sln.docstates
-
-# Solution files
-*.slnx

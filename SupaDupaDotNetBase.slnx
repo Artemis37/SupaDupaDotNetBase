@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="CoreAPI/CoreAPI.csproj" />
+  <Project Path="Shared.Application/Shared.Application.csproj" />
+  <Project Path="Shared.Infrastructure/Shared.Infrastructure.csproj" />
+  <Project Path="Vehicle.Application.Tests/Vehicle.Application.Tests.csproj" />
+  <Project Path="Vehicle.Application/Vehicle.Application.csproj" />
+  <Project Path="Vehicle.Domain/Vehicle.Domain.csproj" />
+  <Project Path="Vehicle.Infrastructure/Vehicle.Infrastructure.csproj" />
+</Solution>
