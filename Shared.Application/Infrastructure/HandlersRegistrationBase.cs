@@ -32,7 +32,8 @@ public abstract class HandlersRegistrationBase
     private Assembly GetAssemblyByName(string name)
     {
         return AppDomain.CurrentDomain.GetAssemblies()
-            .SingleOrDefault(assembly => assembly.GetName().Name == name);
+            .SingleOrDefault(assembly => assembly.GetName().Name == name)
+            ?? throw new InvalidOperationException($"Assembly '{name}' is not loaded in the current AppDomain");
     }
 
     private void AddHandler(IServiceCollection services, Type type)
@@ -66,24 +67,24 @@ public abstract class HandlersRegistrationBase
 
         Func<IServiceProvider, object> func = provider =>
         {
-            object current = null;
+            object? current = null;
 
             foreach (ConstructorInfo ctor in constructorInfos)
             {
                 List<ParameterInfo> parameterInfos = ctor.GetParameters().ToList();
-                object[] parameters = GetParameters(parameterInfos, current, provider);
+                object?[] parameters = GetParameters(parameterInfos, current, provider);
                 current = ctor.Invoke(parameters);
             }
 
-            return current;
+            return current ?? throw new InvalidOperationException($"Empty handler pipeline for {interfaceType}");
         };
 
         return func;
     }
 
-    private object[] GetParameters(List<ParameterInfo> parameterInfos, object current, IServiceProvider provider)
+    private object?[] GetParameters(List<ParameterInfo> parameterInfos, object? current, IServiceProvider provider)
     {
-        var result = new object[parameterInfos.Count];
+        var result = new object?[parameterInfos.Count];
 
         for (int i = 0; i < parameterInfos.Count; i++)
         {
@@ -93,14 +94,14 @@ public abstract class HandlersRegistrationBase
         return result;
     }
 
-    private object GetParameter(ParameterInfo parameterInfo, object current, IServiceProvider provider)
+    private object? GetParameter(ParameterInfo parameterInfo, object? current, IServiceProvider provider)
     {
         Type parameterType = parameterInfo.ParameterType;
 
         if (IsHandlerInterface(parameterType))
             return current;
 
-        object service = provider.GetService(parameterType);
+        object? service = provider.GetService(parameterType);
         if (service != null)
             return service;
 

@@ -43,7 +43,7 @@ public class CreateVehicleCommandHandlerTests
             LicensePlate = "ABC123"
         };
 
-        Domain.Models.Vehicle capturedVehicle = null;
+        Domain.Models.Vehicle? capturedVehicle = null;
         _mockRepository.Setup(r => r.AddAsync(It.IsAny<Domain.Models.Vehicle>()))
             .Callback<Domain.Models.Vehicle>(v => capturedVehicle = v)
             .ReturnsAsync((Domain.Models.Vehicle v) => v);
@@ -73,7 +73,7 @@ public class CreateVehicleCommandHandlerTests
             LicensePlate = "XYZ789"
         };
 
-        Domain.Models.Vehicle capturedVehicle = null;
+        Domain.Models.Vehicle? capturedVehicle = null;
         _mockRepository.Setup(r => r.AddAsync(It.IsAny<Domain.Models.Vehicle>()))
             .Callback<Domain.Models.Vehicle>(v => capturedVehicle = v)
             .ReturnsAsync((Domain.Models.Vehicle v) => v);
@@ -82,6 +82,7 @@ public class CreateVehicleCommandHandlerTests
         var result = await _handler.Handle(command);
 
         Assert.That(result.IsSuccess, Is.True);
+        Assert.That(capturedVehicle, Is.Not.Null);
         Assert.That(capturedVehicle.Type, Is.EqualTo(VehicleType.Motorcycle));
         Assert.That(capturedVehicle.LicensePlate, Is.EqualTo("XYZ789"));
     }
@@ -95,7 +96,7 @@ public class CreateVehicleCommandHandlerTests
             LicensePlate = "TEST123"
         };
 
-        Domain.Models.Vehicle capturedVehicle = null;
+        Domain.Models.Vehicle? capturedVehicle = null;
         _mockRepository.Setup(r => r.AddAsync(It.IsAny<Domain.Models.Vehicle>()))
             .Callback<Domain.Models.Vehicle>(v => capturedVehicle = v)
             .ReturnsAsync((Domain.Models.Vehicle v) => v);
@@ -103,6 +104,7 @@ public class CreateVehicleCommandHandlerTests
 
         await _handler.Handle(command);
 
+        Assert.That(capturedVehicle, Is.Not.Null);
         Assert.That(capturedVehicle.PersonId, Is.EqualTo(_personContext.PersonId));
         Assert.That(capturedVehicle.CreatedBy, Is.EqualTo(_personContext.PersonId));
     }

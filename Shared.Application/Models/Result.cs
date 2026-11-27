@@ -26,5 +26,5 @@ public class Result<T> : Result
     }
 
     public static Result<T> Ok(T value) => new Result<T>(true, value, string.Empty);
-    public static new Result<T> Fail(string error) => new Result<T>(false, default, error);
+    public static new Result<T> Fail(string error) => new Result<T>(false, default!, error);
 }

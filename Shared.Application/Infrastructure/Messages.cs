@@ -21,8 +21,8 @@ public sealed class Messages
 
         using (var serviceScope = _provider.CreateScope())
         {
-            dynamic handler = serviceScope.ServiceProvider.GetService(handlerType);
-            
+            dynamic? handler = serviceScope.ServiceProvider.GetService(handlerType);
+
             if (handler == null)
                 throw new InvalidOperationException($"No handler registered for {command.GetType().Name}");
             
@@ -39,8 +39,8 @@ public sealed class Messages
 
         using (var serviceScope = _provider.CreateScope())
         {
-            dynamic handler = serviceScope.ServiceProvider.GetService(handlerType);
-            
+            dynamic? handler = serviceScope.ServiceProvider.GetService(handlerType);
+
             if (handler == null)
                 throw new InvalidOperationException($"No handler registered for {query.GetType().Name}");
             
