@@ -22,6 +22,7 @@
 **/secrets.dev.yaml
 **/values.dev.yaml
 LICENSE
+src/Frontend
 README.md
 !**/.gitignore
 !.git/HEAD

@@ -1,0 +1,87 @@
+<h1>Account</h1>
+<p class="muted">Register and log in through the Identity service. Every account you log in with is kept below, so you can switch between a manufacturer and an agency.</p>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Register</h2>
+    <form (ngSubmit)="submitRegister()">
+      <label>Username <input name="username" [(ngModel)]="register.username" required autocomplete="off" /></label>
+      <label>Password <input name="password" type="password" [(ngModel)]="register.password" required autocomplete="new-password" /></label>
+      <label>Confirm password <input name="confirmPassword" type="password" [(ngModel)]="register.confirmPassword" required autocomplete="new-password" /></label>
+      <label>Role
+        <select name="role" [(ngModel)]="register.role">
+          @for (role of roles; track role) { <option [value]="role">{{ role }}</option> }
+        </select>
+      </label>
+      <p class="hint">At least 8 characters, with upper case, lower case, a digit and a symbol.</p>
+      <button type="submit" [disabled]="registerAction.busy()">Register</button>
+    </form>
+    <app-status [action]="registerAction" />
+  </section>
+
+  <section class="card">
+    <h2>Log in</h2>
+    <form (ngSubmit)="submitLogin()">
+      <label>Username <input name="username" [(ngModel)]="login.username" required autocomplete="username" /></label>
+      <label>Password <input name="password" type="password" [(ngModel)]="login.password" required autocomplete="current-password" /></label>
+      <button type="submit" [disabled]="loginAction.busy()">Log in</button>
+    </form>
+    <app-status [action]="loginAction" />
+  </section>
+</div>
+
+<section class="card">
+  <h2>Accounts</h2>
+  @if (session.sessions().length === 0) {
+    <p class="muted">No accounts yet.</p>
+  } @else {
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Username</th><th>Role</th><th>Tenant id</th><th>Token expires</th><th></th></tr></thead>
+        <tbody>
+          @for (s of session.sessions(); track s.username) {
+            <tr [class.active-row]="session.active()?.username === s.username">
+              <td>{{ s.username }}</td>
+              <td><span class="badge" [attr.data-role]="s.role">{{ s.role }}</span></td>
+              <td><code>{{ s.tenantId }}</code></td>
+              <td [class.text-error]="session.isExpired(s)">{{ s.expiresAt | date: 'short' }}{{ session.isExpired(s) ? ' (expired)' : '' }}</td>
+              <td class="actions">
+                @if (session.active()?.username === s.username) {
+                  <span class="muted">active</span>
+                } @else {
+                  <button type="button" class="btn-small" (click)="session.activate(s.username)">Use</button>
+                }
+                <button type="button" class="btn-small btn-danger" (click)="session.remove(s.username)">Forget</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+<section class="card">
+  <h2>Quick start</h2>
+  <p class="muted">Creates a new manufacturer and agency (password <code>Password@1</code>), both profiles, a model with a variant, three vehicles and a customer.</p>
+  <button type="button" (click)="seedDemo()" [disabled]="seedAction.busy()">Seed demo data</button>
+  @if (seedLog().length) {
+    <ul class="steps">
+      @for (line of seedLog(); track $index) { <li>{{ line }}</li> }
+    </ul>
+  }
+  <app-status [action]="seedAction" />
+</section>
+
+<section class="card">
+  <h2>Service URLs</h2>
+  <p class="muted">The defaults go through the dev-server proxy to <code>http://localhost:5101/5102/5103</code>. You can point them at the services directly instead (CORS allows any origin in Development), e.g. <code>https://localhost:7102</code>.</p>
+  <form class="inline-form" (ngSubmit)="saveUrls()">
+    <label>Identity <input name="identity" [(ngModel)]="urls.identity" /></label>
+    <label>Manufacturer <input name="manufacturer" [(ngModel)]="urls.manufacturer" /></label>
+    <label>Agency <input name="agency" [(ngModel)]="urls.agency" /></label>
+    <button type="submit">Save</button>
+    <button type="button" class="btn-secondary" (click)="resetUrls()">Reset</button>
+  </form>
+  <app-status [action]="settingsAction" />
+</section>

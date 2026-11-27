@@ -147,6 +147,21 @@ before pressing F5, otherwise the ports are already taken.
 Each API also has its own Dockerfile, built from the repository root, e.g.
 `docker build -f src/Services/Agency/Agency.Api/Dockerfile -t supadupa/agency-api .`
 
+### 2c. Test UI (Angular)
+
+`src/Frontend` is a small Angular app for testing the APIs by hand. It needs Node.js 22+ and the services running
+(Docker Compose, or each API with `--launch-profile http`):
+
+```bash
+cd src/Frontend
+npm install
+npm start   # http://localhost:4200
+```
+
+The dev server proxies to the services' HTTP ports (5101/5102/5103). **Account → Seed demo data** creates a manufacturer
+and an agency with sample data. The header switches between logged-in accounts, and a side panel logs every request and
+response. See [src/Frontend/README.md](src/Frontend/README.md).
+
 ### 3. Migrations
 
 Migrations live in each `*.Infrastructure/Data/Migrations` folder. `dotnet-ef` is a local tool of the repository:
@@ -228,10 +243,11 @@ SupaDupaBase/
 │   │   ├── Shared.Application/     # CQRS interfaces, Messages, decorators, Result, ApiResponse, ICurrentUser
 │   │   ├── Shared.Infrastructure/  # AuditableDbContext, EF repository base, consistent-hash sharding
 │   │   └── Shared.Web/             # Hosting defaults: JWT, CORS, rate limiting, Swagger, middleware
-│   └── Services/
-│       ├── Identity/      Identity.Api | .Application | .Domain | .Infrastructure
-│       ├── Manufacturer/  Manufacturer.Api | .Application | .Domain | .Infrastructure
-│       └── Agency/        Agency.Api | .Application | .Domain | .Infrastructure
+│   ├── Services/
+│   │   ├── Identity/      Identity.Api | .Application | .Domain | .Infrastructure
+│   │   ├── Manufacturer/  Manufacturer.Api | .Application | .Domain | .Infrastructure
+│   │   └── Agency/        Agency.Api | .Application | .Domain | .Infrastructure
+│   └── Frontend/          # Angular test UI for the three APIs
 ├── tests/
 │   ├── Shared.Tests/
 │   ├── Manufacturer.Application.Tests/

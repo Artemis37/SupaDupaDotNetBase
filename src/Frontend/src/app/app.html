@@ -1,0 +1,32 @@
+<header class="topbar">
+  <a class="brand" routerLink="/">SupaDupa <span>API tester</span></a>
+  <nav>
+    <a routerLink="/account" routerLinkActive="active">Account</a>
+    <a routerLink="/manufacturer" routerLinkActive="active">Manufacturer</a>
+    <a routerLink="/agency" routerLinkActive="active">Agency</a>
+  </nav>
+  <div class="who">
+    <label class="sr-only" for="active-account">Active account</label>
+    <select id="active-account" (change)="switchTo($any($event.target).value)">
+      <option value="" [selected]="!session.active()">Not logged in</option>
+      @for (s of session.sessions(); track s.username) {
+        <!-- [selected] per option: a [value] on the select is applied before the @for options exist. -->
+        <option [value]="s.username" [selected]="session.active()?.username === s.username">{{ s.username }} · {{ s.role }}{{ session.isExpired(s) ? ' (expired)' : '' }}</option>
+      }
+    </select>
+    <button type="button" class="btn-small btn-secondary" (click)="showLog.set(!showLog())" [attr.aria-pressed]="showLog()">
+      {{ showLog() ? 'Hide log' : 'Show log' }}
+    </button>
+  </div>
+</header>
+
+<div class="layout" [class.with-log]="showLog()">
+  <main>
+    <router-outlet />
+  </main>
+  @if (showLog()) {
+    <aside class="log-panel">
+      <app-request-log />
+    </aside>
+  }
+</div>

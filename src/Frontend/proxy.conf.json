@@ -1,0 +1,17 @@
+{
+  "/svc/identity": {
+    "target": "http://localhost:5101",
+    "pathRewrite": { "^/svc/identity": "" },
+    "changeOrigin": true
+  },
+  "/svc/manufacturer": {
+    "target": "http://localhost:5102",
+    "pathRewrite": { "^/svc/manufacturer": "" },
+    "changeOrigin": true
+  },
+  "/svc/agency": {
+    "target": "http://localhost:5103",
+    "pathRewrite": { "^/svc/agency": "" },
+    "changeOrigin": true
+  }
+}

@@ -1,0 +1,217 @@
+<h1>Manufacturer</h1>
+
+<app-role-guard role="Manufacturer">
+  <!-- Profile -->
+  <section class="card">
+    <div class="card-head">
+      <h2>Profile</h2>
+      <button type="button" class="btn-small btn-secondary" (click)="reloadAll()">Reload all</button>
+    </div>
+    @if (profile() === undefined) {
+      <p class="muted">Loading…</p>
+    } @else if (profile(); as p) {
+      <dl class="facts">
+        <dt>Name</dt><dd>{{ p.name }}</dd>
+        <dt>Country</dt><dd>{{ p.country ?? '—' }}</dd>
+        <dt>Id (tenant)</dt><dd><code>{{ p.id }}</code></dd>
+        <dt>Created</dt><dd>{{ p.createdAt | date: 'medium' }}</dd>
+      </dl>
+    } @else {
+      <p class="muted">No profile yet. Create one before adding models.</p>
+      <form class="inline-form" (ngSubmit)="createProfile()">
+        <label>Name <input name="name" [(ngModel)]="profileForm.name" required /></label>
+        <label>Country <input name="country" [(ngModel)]="profileForm.country" /></label>
+        <button type="submit" [disabled]="profileAction.busy()">Create profile</button>
+      </form>
+    }
+    <app-status [action]="profileAction" />
+  </section>
+
+  <!-- Models & variants -->
+  <section class="card">
+    <div class="card-head">
+      <h2>Models &amp; variants</h2>
+      <button type="button" class="btn-small btn-secondary" (click)="loadModels()">Reload</button>
+    </div>
+
+    <div class="grid-2">
+      <form class="inline-form" (ngSubmit)="createModel()">
+        <label>Model name <input name="modelName" [(ngModel)]="modelForm.name" required /></label>
+        <label>Type
+          <select name="modelType" [(ngModel)]="modelForm.type">
+            @for (t of vehicleTypes; track t) { <option [value]="t">{{ t }}</option> }
+          </select>
+        </label>
+        <button type="submit" [disabled]="modelsAction.busy()">Add model</button>
+      </form>
+
+      <form class="inline-form" (ngSubmit)="createVariant()">
+        <label>Model
+          <select name="variantModel" [(ngModel)]="variantForm.modelId">
+            <option [ngValue]="null" disabled>Pick a model</option>
+            @for (m of models(); track m.id) { <option [ngValue]="m.id">#{{ m.id }} {{ m.name }}</option> }
+          </select>
+        </label>
+        <label>Variant name <input name="variantName" [(ngModel)]="variantForm.name" required /></label>
+        <label>Price <input name="variantPrice" type="number" min="0.01" step="0.01" [(ngModel)]="variantForm.price" required /></label>
+        <button type="submit" [disabled]="modelsAction.busy() || variantForm.modelId === null">Add variant</button>
+      </form>
+    </div>
+    <app-status [action]="modelsAction" />
+
+    @if (models().length === 0) {
+      <p class="muted">No models yet.</p>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Model</th><th>Type</th><th>Variant</th><th class="num">Price</th><th class="num">Available</th></tr></thead>
+          <tbody>
+            @for (m of models(); track m.id) {
+              @for (v of m.variants; track v.id; let first = $first) {
+                <tr>
+                  <td>@if (first) { #{{ m.id }} {{ m.name }} }</td>
+                  <td>@if (first) { {{ m.type }} }</td>
+                  <td>#{{ v.id }} {{ v.name }}</td>
+                  <td class="num">{{ v.price | currency }}</td>
+                  <td class="num">{{ v.availableCount }}</td>
+                </tr>
+              } @empty {
+                <tr><td>#{{ m.id }} {{ m.name }}</td><td>{{ m.type }}</td><td colspan="3" class="muted">No variants</td></tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+
+  <!-- Vehicles -->
+  <section class="card">
+    <div class="card-head">
+      <h2>Vehicles</h2>
+    </div>
+
+    <form class="inline-form" (ngSubmit)="createVehicle()">
+      <label>Variant
+        <select name="vehicleVariant" [(ngModel)]="vehicleForm.variantId">
+          <option [ngValue]="null" disabled>Pick a variant</option>
+          @for (v of variants(); track v.id) { <option [ngValue]="v.id">#{{ v.id }} {{ v.label }}</option> }
+        </select>
+      </label>
+      <label>VIN
+        <span class="input-with-button">
+          <input name="vin" [(ngModel)]="vehicleForm.vin" required maxlength="17" class="mono" />
+          <button type="button" class="btn-small btn-secondary" (click)="newVin()" title="Generate a valid VIN">↻</button>
+        </span>
+      </label>
+      <label>Color <input name="color" [(ngModel)]="vehicleForm.color" required /></label>
+      <button type="submit" [disabled]="vehiclesAction.busy() || vehicleForm.variantId === null">Add vehicle</button>
+    </form>
+
+    <form class="inline-form filters" (ngSubmit)="loadVehicles(1)">
+      <label>Variant
+        <select name="filterVariant" [(ngModel)]="vehicleFilter.variantId">
+          <option [ngValue]="null">Any</option>
+          @for (v of variants(); track v.id) { <option [ngValue]="v.id">{{ v.label }}</option> }
+        </select>
+      </label>
+      <label>Status
+        <select name="filterStatus" [(ngModel)]="vehicleFilter.status">
+          <option [ngValue]="null">Any</option>
+          @for (s of vehicleStatuses; track s) { <option [ngValue]="s">{{ s }}</option> }
+        </select>
+      </label>
+      <label>Search <input name="filterSearch" [(ngModel)]="vehicleFilter.searchText" placeholder="VIN, color…" /></label>
+      <button type="submit" class="btn-secondary" [disabled]="vehiclesAction.busy()">Search</button>
+    </form>
+    <app-status [action]="vehiclesAction" />
+
+    @if (vehicles(); as page) {
+      @if (page.items.length === 0) {
+        <p class="muted">No vehicles match.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Id</th><th>VIN</th><th>Color</th><th>Model · Variant</th><th>Status</th><th>Sold to agency</th><th></th></tr></thead>
+            <tbody>
+              @for (v of page.items; track v.id) {
+                @if (editingId() === v.id) {
+                  <tr class="editing">
+                    <td>#{{ v.id }}</td>
+                    <td><input class="mono" [(ngModel)]="editForm.vin" maxlength="17" aria-label="VIN" /></td>
+                    <td><input [(ngModel)]="editForm.color" aria-label="Color" /></td>
+                    <td>{{ v.modelName }} · {{ v.variantName }}</td>
+                    <td>{{ v.status }}</td>
+                    <td></td>
+                    <td class="actions">
+                      <button type="button" class="btn-small" (click)="saveEdit()">Save</button>
+                      <button type="button" class="btn-small btn-secondary" (click)="editingId.set(null)">Cancel</button>
+                    </td>
+                  </tr>
+                } @else {
+                  <tr>
+                    <td>#{{ v.id }}</td>
+                    <td class="mono">{{ v.vin }}</td>
+                    <td>{{ v.color }}</td>
+                    <td>{{ v.modelName }} · {{ v.variantName }}</td>
+                    <td><span class="badge" [attr.data-status]="v.status">{{ v.status }}</span></td>
+                    <td>@if (v.soldToAgencyId) { <code title="{{ v.soldAt | date: 'medium' }}">{{ v.soldToAgencyId }}</code> }</td>
+                    <td class="actions">
+                      <button type="button" class="btn-small btn-secondary" (click)="startEdit(v)">Edit</button>
+                      <button type="button" class="btn-small btn-danger" (click)="deleteVehicle(v)">Delete</button>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pager [page]="page" (pageChange)="loadVehicles($event)" />
+      }
+    }
+  </section>
+
+  <!-- Buy requests -->
+  <section class="card">
+    <div class="card-head">
+      <h2>Buy requests from agencies</h2>
+      <button type="button" class="btn-small btn-secondary" (click)="loadBuyRequests()">Reload</button>
+    </div>
+    <app-status [action]="buyRequestsAction" />
+    @if (buyRequests(); as page) {
+      @if (page.items.length === 0) {
+        <p class="muted">No buy requests yet. An agency creates one when it imports vehicles.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Id</th><th>Agency</th><th>Status</th><th class="num">Vehicles</th><th class="num">Total</th><th>Requested</th></tr></thead>
+            <tbody>
+              @for (r of page.items; track r.id) {
+                <tr class="clickable" (click)="toggleRequest(r.id)">
+                  <td>{{ expandedRequest() === r.id ? '▾' : '▸' }} #{{ r.id }}</td>
+                  <td><code>{{ r.agencyId }}</code></td>
+                  <td><span class="badge" [attr.data-status]="r.status">{{ r.status }}</span></td>
+                  <td class="num">{{ r.vehicles.length }}</td>
+                  <td class="num">{{ r.totalAmount | currency }}</td>
+                  <td>{{ r.requestedAt | date: 'medium' }}</td>
+                </tr>
+                @if (expandedRequest() === r.id) {
+                  <tr class="detail-row">
+                    <td colspan="6">
+                      <ul class="plain">
+                        @for (v of r.vehicles; track v.vehicleId) {
+                          <li>#{{ v.vehicleId }} <span class="mono">{{ v.vin }}</span> · {{ v.color }} · {{ v.modelName }} {{ v.variantName }} · {{ v.unitPrice | currency }}</li>
+                        }
+                      </ul>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-pager [page]="page" (pageChange)="loadBuyRequests($event)" />
+      }
+    }
+  </section>
+</app-role-guard>
