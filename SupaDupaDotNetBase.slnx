@@ -1,9 +1,35 @@
 <Solution>
-  <Project Path="CoreAPI/CoreAPI.csproj" />
-  <Project Path="Shared.Application/Shared.Application.csproj" />
-  <Project Path="Shared.Infrastructure/Shared.Infrastructure.csproj" />
-  <Project Path="Vehicle.Application.Tests/Vehicle.Application.Tests.csproj" />
-  <Project Path="Vehicle.Application/Vehicle.Application.csproj" />
-  <Project Path="Vehicle.Domain/Vehicle.Domain.csproj" />
-  <Project Path="Vehicle.Infrastructure/Vehicle.Infrastructure.csproj" />
+  <Project Path="docker-compose.dcproj">
+    <Build />
+  </Project>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Services/" />
+  <Folder Name="/src/Services/Agency/">
+    <Project Path="src/Services/Agency/Agency.Api/Agency.Api.csproj" />
+    <Project Path="src/Services/Agency/Agency.Application/Agency.Application.csproj" />
+    <Project Path="src/Services/Agency/Agency.Domain/Agency.Domain.csproj" />
+    <Project Path="src/Services/Agency/Agency.Infrastructure/Agency.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Identity/">
+    <Project Path="src/Services/Identity/Identity.Api/Identity.Api.csproj" />
+    <Project Path="src/Services/Identity/Identity.Application/Identity.Application.csproj" />
+    <Project Path="src/Services/Identity/Identity.Domain/Identity.Domain.csproj" />
+    <Project Path="src/Services/Identity/Identity.Infrastructure/Identity.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Manufacturer/">
+    <Project Path="src/Services/Manufacturer/Manufacturer.Api/Manufacturer.Api.csproj" />
+    <Project Path="src/Services/Manufacturer/Manufacturer.Application/Manufacturer.Application.csproj" />
+    <Project Path="src/Services/Manufacturer/Manufacturer.Domain/Manufacturer.Domain.csproj" />
+    <Project Path="src/Services/Manufacturer/Manufacturer.Infrastructure/Manufacturer.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Shared/">
+    <Project Path="src/Shared/Shared.Application/Shared.Application.csproj" />
+    <Project Path="src/Shared/Shared.Infrastructure/Shared.Infrastructure.csproj" />
+    <Project Path="src/Shared/Shared.Web/Shared.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/IntegrationTests/IntegrationTests.csproj" />
+    <Project Path="tests/Manufacturer.Application.Tests/Manufacturer.Application.Tests.csproj" />
+    <Project Path="tests/Shared.Tests/Shared.Tests.csproj" />
+  </Folder>
 </Solution>

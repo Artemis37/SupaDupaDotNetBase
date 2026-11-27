@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Visual Studio Docker Compose project: set it as the startup project and press F5 to run
+     SQL Server + Identity, Manufacturer and Agency from docker-compose.yml with the debugger attached. -->
+<Project ToolsVersion="15.0" Sdk="Microsoft.Docker.Sdk">
+  <PropertyGroup Label="Globals">
+    <ProjectVersion>2.1</ProjectVersion>
+    <DockerTargetOS>Linux</DockerTargetOS>
+    <!-- Same stack name as the "name:" in docker-compose.yml, so VS and `docker compose` share containers and the database volume. -->
+    <DockerComposeProjectName>supadupa</DockerComposeProjectName>
+    <DockerPublishLocally>False</DockerPublishLocally>
+    <ProjectGuid>{7C3E9A51-2B4D-4F6A-9E1C-5D8B0A3F6E21}</ProjectGuid>
+    <DockerLaunchAction>LaunchBrowser</DockerLaunchAction>
+    <DockerServiceName>identity</DockerServiceName>
+    <DockerServiceUrl>http://localhost:5101/swagger</DockerServiceUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="docker-compose.yml" />
+    <None Include=".dockerignore" />
+  </ItemGroup>
+</Project>

@@ -1,63 +1,61 @@
 # SupaDupaBase
 
-A modular .NET API with database sharding, CQRS, and multi-tenant support. Built for portability and quick setup; some features are intentionally deferred.
+A set of independent .NET 10 web API services with CQRS, a decorator pipeline and consistent-hash database sharding.
+Built for portability and quick setup; some features are intentionally deferred (see TODOs).
 
 ---
 
-## Architecture
+## Services
+
+| Service | Responsibility | Database |
+|---------|----------------|----------|
+| **Identity** (`src/Services/Identity`) | Accounts (Manufacturer or Agency), login, JWT issuing. | One database |
+| **Manufacturer** (`src/Services/Manufacturer`) | Manufacturer profile, Model → Variant → Vehicle stock, export catalog, buy requests from agencies. | One database |
+| **Agency** (`src/Services/Agency`) | Agency profile, importing vehicles from manufacturers, inventory, customers, sales and transactions. | Sharded (consistent-hash ring) |
+
+Each service follows Clean Architecture (`*.Api` → `*.Application` → `*.Domain` ← `*.Infrastructure`) and can be
+deployed on its own. Shared building blocks live in `src/Shared`.
 
 ```mermaid
-flowchart TB
-    subgraph api [CoreAPI]
-        Controllers[Controllers]
-        Middleware[Middleware]
-    end
+flowchart LR
+    Client -->|login| Identity
+    Client -->|JWT| Manufacturer
+    Client -->|JWT| Agency
+    Agency -->|"HTTP: POST api/buy-requests (forwards the JWT)"| Manufacturer
 
-    subgraph app [Vehicle.Application]
-        Commands[Commands]
-        Queries[Queries]
-        Converters[DomainConverter]
-        Decorators[Decorators]
-    end
-
-    subgraph domain [Vehicle.Domain]
-        Models[Models]
-        Interfaces[Repository Interfaces]
-    end
-
-    subgraph infra [Vehicle.Infrastructure]
-        Repositories[Repositories]
-        DbContexts[DbContexts]
-    end
-
-    subgraph shared [Shared]
-        SharedApp[Shared.Application]
-        SharedInfra[Shared.Infrastructure]
-    end
-
-    subgraph data [Data Layer]
-        MasterDb[(Master DB)]
-        Shard1[(Shard 1)]
-        Shard2[(Shard 2)]
-        ShardN[(Shard N)]
-    end
-
-    Controllers --> Commands
-    Controllers --> Queries
-    Commands --> Decorators
-    Queries --> Decorators
-    Commands --> Interfaces
-    Queries --> Interfaces
-    Interfaces --> Repositories
-    Repositories --> DbContexts
-    DbContexts --> MasterDb
-    DbContexts --> Shard1
-    DbContexts --> Shard2
-    DbContexts --> ShardN
-    Converters --> Models
+    Identity --> IdentityDb[(Identity DB)]
+    Manufacturer --> ManufacturerDb[(Manufacturer DB)]
+    Agency --> Ring{{hash ring by AgencyId}}
+    Ring --> Shard1[(Agency shard 1)]
+    Ring --> Shard2[(Agency shard 2)]
+    Ring --> ShardN[(Agency shard N)]
 ```
 
-**Request flow:** Client → CoreAPI (Controllers/Middleware) → Application (Commands/Queries) → Domain (Interfaces) → Infrastructure (Repositories/DbContexts) → SQL Server (Master + Shards).
+### Business flow
+
+1. Register a **Manufacturer** account and an **Agency** account in Identity (`POST api/auth/register`), then log in to get JWTs.
+   The token carries the account's role and `tenant_id` (the manufacturer/agency id).
+2. The manufacturer creates its profile, models, variants (kinds, with export price) and vehicle units (VIN, color).
+3. The agency creates its profile and imports vehicles: `POST api/imports` with `{ "variantId": 1, "quantity": 2 }` or
+   `{ "vehicleIds": [10, 11] }`. The Agency service sends a buy request to the Manufacturer service over HTTP; the manufacturer
+   checks the remaining stock, marks the units Sold and answers with the vehicle/model/variant details.
+   (Accepting/rejecting buy requests by the manufacturer is a TODO; for now a request is accepted when stock is sufficient.)
+4. The Agency service stores **its own copies** of the bought vehicles and their model/variant, an `ImportedVehicle` per unit and
+   an Import transaction per unit.
+5. The agency adds customers and sells vehicles (`POST api/inventory/{id}/sell`), which records a Sale transaction.
+
+Because the Agency service has its own copies, inventory, customers, sales and transactions keep working while the Manufacturer
+service is down; only importing returns `503 SERVICE_UNAVAILABLE`. Keeping the copies in sync with the Manufacturer service is a TODO.
+
+### Agency sharding (consistent hashing)
+
+There is no master/lookup database. Each shard is placed on a hash ring many times (virtual nodes); an agency's id is hashed onto
+the ring and the agency lives on the first shard found walking clockwise (`Shared.Infrastructure/Sharding/ConsistentHashRing.cs`).
+Adding a shard only moves the agencies between the new shard and its neighbours (~1/N of them) instead of reshuffling everything.
+Moving existing data when shards are added is not automated yet.
+
+Inside a shard, agency-owned rows (`ImportedVehicles`, `VehicleTransactions`, `Customers`) are filtered to the calling agency
+by a global query filter.
 
 ---
 
@@ -65,14 +63,16 @@ flowchart TB
 
 | Pattern | Where |
 |--------|--------|
-| **Clean Architecture** | CoreAPI, Vehicle.Application, Vehicle.Domain, Vehicle.Infrastructure; dependencies point inward to Domain. |
-| **CQRS** | Commands (write) and Queries (read) with separate handlers; dispatch via `Messages`. |
-| **Repository** | `IBaseRepository` / `IVehicleRepository`; data access abstracted from application. |
-| **Unit of Work** | DbContext as `IUnitOfWork`; `SaveChangesAsync` per request/transaction. |
-| **Result** | Command handlers return `Result` / `Result.Fail` instead of throwing. |
-| **Decorators** | Logging, Validation, Audit, Transaction around command/query handlers. |
-| **Database sharding** | One Master DB (person/shard mapping) + N shard DBs; routing by `PersonContext`. |
-| **API response wrapper** | All endpoints return `ApiResponse<T>` (Success, Message, Data, ErrorCode, Timestamp). |
+| **Microservices** | Identity, Manufacturer and Agency are separate web APIs with their own databases; they talk over HTTP. |
+| **Clean Architecture** | `*.Api`, `*.Application`, `*.Domain`, `*.Infrastructure` per service; dependencies point inward to Domain. |
+| **CQRS** | Commands (write) and Queries (read) with separate handlers; dispatch via `Messages`. See [README-DECORATORS.md](README-DECORATORS.md). |
+| **Decorators** | `[Logging]`, `[Validation]`, `[Audit]` around command/query handlers. |
+| **Repository / Unit of Work** | Repositories per aggregate over one DbContext per request. |
+| **Result** | Handlers return `Result` / `Result<T>` instead of throwing for business failures. |
+| **Consistent-hash sharding** | Agency databases, keyed by agency id. |
+| **Soft delete + audit columns** | `AuditableDbContext` for every `IAuditEntity`. |
+| **Optimistic concurrency** | Vehicles (manufacturer) and imported vehicles (agency) cannot be sold twice concurrently. |
+| **API response wrapper** | All endpoints return `ApiResponse<T>` (Success, Message, Data, ErrorCode, Timestamp, ValidationErrors). |
 
 ---
 
@@ -82,72 +82,112 @@ flowchart TB
 
 - .NET 10 SDK
 - SQL Server (local or remote)
+- A trusted ASP.NET Core development certificate for the HTTPS calls between services:
+  `dotnet dev-certs https --trust`
 
-### 1. Configure connection strings
+### 1. Configure
 
-Edit `CoreAPI/appsettings.json` (and `appsettings.Development.json` if you use it).
+`appsettings.json` of each service only holds logging settings. Everything environment-specific is in
+`appsettings.Development.json` (development) and must come from environment variables / a secret store in other environments
+(e.g. `ConnectionStrings__Manufacturer`, `Jwt__SecretKey`).
 
-**ConnectionStrings**
+| Setting | Services | Notes |
+|---------|----------|-------|
+| `ConnectionStrings:Identity` | Identity | Full connection string including `Database=...`. |
+| `ConnectionStrings:Manufacturer` | Manufacturer | Full connection string including `Database=...`. |
+| `Sharding:Shards[]` (`Name`, `ConnectionString`) | Agency | One entry per shard. The **name** is what is hashed onto the ring, so never rename a shard that holds data. |
+| `Sharding:VirtualNodesPerShard` | Agency | Points per shard on the ring (default 150). |
+| `Services:Manufacturer:BaseUrl` | Agency | URL of the Manufacturer service (`https://localhost:7102` in development). |
+| `Jwt` (`SecretKey`, `Issuer`, `Audience`, `ExpirationMinutes`) | all | Must be identical in every service. Identity signs tokens, the others validate them. |
+| `Cors:AllowedOrigins` | all | Frontend origins, e.g. `http://localhost:4200`. `*` allows any origin (without credentials). |
+| `RateLimiting` (`Enabled`, `GlobalPermitLimit`, `AuthPermitLimit`, ...) | all | Optional; defaults are on. |
 
-- **Master** – Full connection string **including** `Database=...`.  
-  Replace with your real server and credentials; the Master database will be created/migrated on startup.
+Databases (including every Agency shard) are created and migrated automatically on startup.
 
-```json
-"ConnectionStrings": {
-  "Master": "Server=YOUR_SERVER;Database=SupaDupaMaster;User Id=YOUR_USER;Password=YOUR_PASSWORD;TrustServerCertificate=true;",
-  "ShardingBase": "Server=YOUR_SERVER;User Id=YOUR_USER;Password=YOUR_PASSWORD;TrustServerCertificate=true;"
-}
-```
+### 2. Run
 
-- **ShardingBase** – Same server and credentials but **must NOT contain `Database=`**.  
-  Shard databases (e.g. `SupaDupaSharding1`, `SupaDupaSharding2`, …) are created and migrated automatically using this base.
-
-### 2. Configure number of shards
-
-In `CoreAPI/appsettings.json`:
-
-```json
-"Sharding": {
-  "TotalShards": 3,
-  "HotShard": null
-}
-```
-
-Set `TotalShards` to how many shard databases you want. Each shard is created as `SupaDupaSharding{1..N}`.
-
-### 3. Configure CORS for your frontend
-
-Add the origin(s) of your frontend (URL and port) so the API allows requests from the browser:
-
-```json
-"Cors": {
-  "AllowedOrigins": [
-    "http://localhost:3000",
-    "http://localhost:5173",
-    "https://localhost:7000",
-    "https://localhost:7148",
-    "http://localhost:4200",
-    "http://YOUR_FE_IP_OR_HOST:PORT"
-  ]
-}
-```
-
-Replace or add `http://YOUR_FE_IP_OR_HOST:PORT` with the actual address of your frontend (e.g. `http://192.168.1.10:3000`).
-
-### 4. Run the API
+Start the three services (each in its own terminal), or use a multi-project start in Visual Studio / Rider:
 
 ```bash
-cd CoreAPI
-dotnet run
+dotnet run --project src/Services/Identity/Identity.Api --launch-profile https       # https://localhost:7101
+dotnet run --project src/Services/Manufacturer/Manufacturer.Api --launch-profile https # https://localhost:7102
+dotnet run --project src/Services/Agency/Agency.Api --launch-profile https           # https://localhost:7103
 ```
 
-On startup:
+Swagger UI is available at `/swagger` in Development. Each API project has a `.http` file with the whole flow.
 
-- Master database is created/migrated.
-- Shard databases (1 through `TotalShards`) are created/migrated.
-- Swagger UI is available in Development at `/swagger`.
+### 2b. Run with Docker Compose
 
-Use the configured URLs (e.g. `https://localhost:7148`) and ensure your frontend calls these origins that you added in CORS.
+`docker-compose.yml` starts SQL Server and the three services; no local SQL Server, .NET SDK or dev certificate is needed:
+
+```bash
+docker compose up --build -d
+```
+
+| Container | URL |
+|-----------|-----|
+| Identity | http://localhost:5101/swagger |
+| Manufacturer | http://localhost:5102/swagger |
+| Agency | http://localhost:5103/swagger |
+| SQL Server | `localhost,14333` (user `sa`; port 14333 so it does not clash with a local SQL Server on 1433) |
+
+Inside the compose network the services use plain HTTP (Agency calls `http://manufacturer:8080`). Settings come from
+environment variables in the compose file; override `MSSQL_SA_PASSWORD`, `JWT_SECRET_KEY` or `ASPNETCORE_ENVIRONMENT`
+from your shell or a `.env` file. Database files persist in the `sqlserver-data` volume (`docker compose down -v` removes them).
+
+Try the outage behaviour with `docker compose stop manufacturer`: Agency's inventory, customers and sales keep working and
+imports return `503` until `docker compose start manufacturer`.
+
+**From Visual Studio:** right-click the **docker-compose** project → **Set as Startup Project**, then press **F5**. Visual Studio
+builds the images, starts the same stack (Docker Desktop must be running) with the debugger attached to all three services,
+and opens the Identity Swagger page. It uses the same `supadupa` stack name as the command line, so the containers and
+database volume are shared; a Visual Studio **Clean**/**Rebuild** stops the stack. Stop any stack started from the terminal
+before pressing F5, otherwise the ports are already taken.
+
+Each API also has its own Dockerfile, built from the repository root, e.g.
+`docker build -f src/Services/Agency/Agency.Api/Dockerfile -t supadupa/agency-api .`
+
+### 3. Migrations
+
+Migrations live in each `*.Infrastructure/Data/Migrations` folder. `dotnet-ef` is a local tool of the repository:
+
+```bash
+dotnet tool restore
+dotnet dotnet-ef migrations add <Name> --project src/Services/Agency/Agency.Infrastructure --startup-project src/Services/Agency/Agency.Api
+```
+
+The Agency migrations are applied to every shard.
+
+### 4. Tests
+
+```bash
+dotnet test SupaDupaDotNetBase.slnx
+```
+
+- `tests/Shared.Tests` – hash ring and messaging pipeline unit tests.
+- `tests/Manufacturer.Application.Tests` – handler unit tests.
+- `tests/IntegrationTests` – runs all three services in memory (`WebApplicationFactory`) on SQLite in-memory databases
+  (two Agency shards) and tests the full flows: auth, stock, buy requests, imports through real HTTP between services,
+  sales, shard placement/isolation, and the Agency service working while the Manufacturer service is down.
+
+---
+
+## Endpoints
+
+| Service | Endpoint | Role |
+|---------|----------|------|
+| Identity | `POST api/auth/register`, `POST api/auth/login` | anonymous |
+| Manufacturer | `POST api/manufacturers`, `GET api/manufacturers/me` | Manufacturer |
+| Manufacturer | `GET/POST api/models`, `POST api/models/{id}/variants` | Manufacturer |
+| Manufacturer | `GET/POST api/vehicles`, `PUT/DELETE api/vehicles/{id}` | Manufacturer |
+| Manufacturer | `GET api/catalog` (variants with available stock, all manufacturers) | any |
+| Manufacturer | `POST api/buy-requests` | Agency |
+| Manufacturer | `GET api/buy-requests` (received) | Manufacturer |
+| Agency | `POST api/agencies`, `GET api/agencies/me` | Agency |
+| Agency | `POST api/imports` | Agency |
+| Agency | `GET api/inventory`, `POST api/inventory/{id}/sell` | Agency |
+| Agency | `GET/POST api/customers` | Agency |
+| Agency | `GET api/transactions` | Agency |
 
 ---
 
@@ -157,12 +197,12 @@ Search the solution for `// TODO` to find planned work:
 
 | Location | TODO |
 |----------|------|
-| `Vehicle.Infrastructure/Repositories/VehicleRepository.cs` | Extend LicensePlate search to **full-text search** (see `Vehicle.Domain/Models/Vehicle.cs`). |
-| `CoreAPI/Program.cs` | Configure **logging** (e.g. Serilog, OpenTelemetry) and export to external systems. |
-| `CoreAPI/Middleware/PersonContextResolver.cs` | Add **caching** for person context by `personSyncId` to reduce Master DB calls. |
-| `Vehicle.Application/Commands/CreatePersonCommand.cs` | Replace direct DB call with a **message broker** for eventual consistency. |
-
-Implementing these will improve search, observability, performance, and consistency.
+| `Manufacturer.Application/Commands/CreateBuyRequestCommand.cs` | Let manufacturers **accept/reject** buy requests (currently auto-accepted when stock is sufficient). |
+| `Agency.Domain/Models/CatalogCopies.cs` | **Sync** the Agency's copies of models/variants/vehicles with the Manufacturer service (events or a periodic job). |
+| `Agency.Application/Commands/ImportVehiclesCommand.cs` | **Outbox / compensation** when the manufacturer accepted a buy request but saving the import locally fails. |
+| Agency sharding | **Rebalance** data when shards are added or removed. |
+| Repositories (catalog, inventory) | Extend name/VIN search to **full-text search**. |
+| `*.Api/Program.cs` | Configure **logging** (e.g. Serilog, OpenTelemetry) and export to external systems. |
 
 ---
 
@@ -170,12 +210,12 @@ Implementing these will improve search, observability, performance, and consiste
 
 To keep the project portable and quick to run, the following are **not** implemented:
 
-- **Message broker** (e.g. RabbitMQ, Kafka) – for async/eventual consistency (see CreatePersonCommand TODO).
-- **External logging/query stack** (e.g. Elasticsearch) – for centralized log storage and querying.
-- **Full-text search** – vehicle filter uses simple string contains; full-text search is left as TODO in `VehicleRepository`.
-- **Other external services** – no dependency on third-party SaaS or extra servers beyond SQL Server and the API host.
+- **Message broker** (e.g. RabbitMQ, Kafka) – services call each other synchronously over HTTP for now.
+- **API gateway / service discovery** – clients call each service directly.
+- **External logging/query stack** (e.g. Elasticsearch).
+- **Full-text search**.
 
-The app is designed to run with **SQL Server + CoreAPI** only; optional features can be added later via the TODOs above.
+The services need only SQL Server and the API hosts.
 
 ---
 
@@ -183,14 +223,24 @@ The app is designed to run with **SQL Server + CoreAPI** only; optional features
 
 ```
 SupaDupaBase/
-├── CoreAPI/                 # Web API, middleware, Swagger
-├── Shared.Application/      # CQRS interfaces, Result, PersonContext
-├── Shared.Infrastructure/   # Sharding DB provider, DbContext factory
-├── Vehicle.Application/     # Commands, Queries, DTOs, Converters, Decorators
-├── Vehicle.Application.Tests/
-├── Vehicle.Domain/          # Entities, repository interfaces
-├── Vehicle.Infrastructure/  # EF Core, repositories, migrations (Master + Sharding)
-└── README.md
+├── src/
+│   ├── Shared/
+│   │   ├── Shared.Application/     # CQRS interfaces, Messages, decorators, Result, ApiResponse, ICurrentUser
+│   │   ├── Shared.Infrastructure/  # AuditableDbContext, EF repository base, consistent-hash sharding
+│   │   └── Shared.Web/             # Hosting defaults: JWT, CORS, rate limiting, Swagger, middleware
+│   └── Services/
+│       ├── Identity/      Identity.Api | .Application | .Domain | .Infrastructure
+│       ├── Manufacturer/  Manufacturer.Api | .Application | .Domain | .Infrastructure
+│       └── Agency/        Agency.Api | .Application | .Domain | .Infrastructure
+├── tests/
+│   ├── Shared.Tests/
+│   ├── Manufacturer.Application.Tests/
+│   └── IntegrationTests/
+├── docker-compose.yml             # SQL Server + the three services
+├── docker-compose.dcproj          # Visual Studio project to run/debug the compose stack (F5)
+├── Directory.Build.props          # Shared project settings (net10.0, nullable, implicit usings)
+├── dotnet-tools.json              # Local tools (dotnet-ef)
+└── SupaDupaDotNetBase.slnx
 ```
 
 ---

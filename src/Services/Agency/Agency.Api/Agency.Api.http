@@ -1,0 +1,61 @@
+@Agency_HostAddress = https://localhost:7103
+# Token of an Agency account from Identity.Api /api/auth/login
+@AgencyToken = paste-token-here
+
+### Create the agency profile (stored in the agency's shard)
+POST {{Agency_HostAddress}}/api/agencies
+Authorization: Bearer {{AgencyToken}}
+Content-Type: application/json
+
+{
+  "name": "City Cars",
+  "address": "1 Main Street"
+}
+
+### Import 2 vehicles of variant 1 (calls the Manufacturer service)
+POST {{Agency_HostAddress}}/api/imports
+Authorization: Bearer {{AgencyToken}}
+Content-Type: application/json
+
+{
+  "variantId": 1,
+  "quantity": 2
+}
+
+### Import specific vehicles
+POST {{Agency_HostAddress}}/api/imports
+Authorization: Bearer {{AgencyToken}}
+Content-Type: application/json
+
+{
+  "vehicleIds": [3, 4]
+}
+
+### Inventory (works even when the Manufacturer service is down)
+GET {{Agency_HostAddress}}/api/inventory?status=InStock
+Authorization: Bearer {{AgencyToken}}
+
+### Add a customer (returns the customer id)
+POST {{Agency_HostAddress}}/api/customers
+Authorization: Bearer {{AgencyToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Jane Doe",
+  "email": "jane@example.com",
+  "phoneNumber": "+1 555 0100"
+}
+
+### Sell imported vehicle 1 to customer 1
+POST {{Agency_HostAddress}}/api/inventory/1/sell
+Authorization: Bearer {{AgencyToken}}
+Content-Type: application/json
+
+{
+  "customerId": 1,
+  "salePrice": 29999
+}
+
+### Transactions (type=Import|Sale)
+GET {{Agency_HostAddress}}/api/transactions
+Authorization: Bearer {{AgencyToken}}

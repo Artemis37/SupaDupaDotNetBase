@@ -1,0 +1,224 @@
+using System.Net;
+using Agency.Application.Ports;
+using Agency.Infrastructure.Http;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using IdentityDtos = Identity.Application.Dtos;
+using IdentityRole = Identity.Domain.Enums.AccountRole;
+using MfrDtos = Manufacturer.Application.Dtos;
+using MfrVehicleType = Manufacturer.Domain.Enums.VehicleType;
+
+namespace IntegrationTests.Infrastructure;
+
+/// <summary>
+/// Runs the Identity, Manufacturer and Agency services in memory, each with its own SQLite in-memory
+/// database(s) (two shards for Agency). Agency's Manufacturer HTTP client talks to the in-memory
+/// Manufacturer service; <see cref="ManufacturerOutage"/> simulates it being down.
+/// </summary>
+public sealed class TestPlatform : IAsyncDisposable
+{
+    public const string Password = "Str0ng!Passw0rd";
+    public static readonly string[] AgencyShardNames = { "agency-shard-1", "agency-shard-2" };
+
+    private static long _vinCounter = Random.Shared.NextInt64(10_000_000_000, 90_000_000_000);
+
+    private readonly List<SqliteConnection> _keepAliveConnections = new();
+
+    public TestPlatform()
+    {
+        var common = new Dictionary<string, string>
+        {
+            ["Jwt:SecretKey"] = "IntegrationTestsSigningKey-MustBeAtLeast32Characters!",
+            ["Jwt:Issuer"] = "SupaDupaTests",
+            ["Jwt:Audience"] = "SupaDupaTestsApi",
+            ["Jwt:ExpirationMinutes"] = "60",
+            ["Cors:AllowedOrigins:0"] = "*",
+            ["RateLimiting:Enabled"] = "false"
+        };
+
+        IdentityApi = new ServiceFactory<Identity.Api.Controllers.AuthController>(With(common, new()
+        {
+            ["ConnectionStrings:Identity"] = CreateDatabase("identity")
+        }));
+
+        ManufacturerApi = new ServiceFactory<Manufacturer.Api.Controllers.CatalogController>(With(common, new()
+        {
+            ["ConnectionStrings:Manufacturer"] = CreateDatabase("manufacturer")
+        }));
+
+        var agencySettings = new Dictionary<string, string>
+        {
+            ["Services:Manufacturer:BaseUrl"] = "http://manufacturer.test",
+            ["Sharding:VirtualNodesPerShard"] = "150"
+        };
+        for (int i = 0; i < AgencyShardNames.Length; i++)
+        {
+            agencySettings[$"Sharding:Shards:{i}:Name"] = AgencyShardNames[i];
+            agencySettings[$"Sharding:Shards:{i}:ConnectionString"] = CreateDatabase(AgencyShardNames[i]);
+        }
+
+        AgencyApi = new ServiceFactory<Agency.Api.Controllers.ImportsController>(With(common, agencySettings), services =>
+        {
+            // Route Agency -> Manufacturer calls to the in-memory Manufacturer service.
+            services.AddHttpClient<IManufacturerClient, ManufacturerClient>()
+                .ConfigurePrimaryHttpMessageHandler(() =>
+                    new OutageSimulatingHandler(ManufacturerOutage, ManufacturerApi.Server.CreateHandler()));
+        });
+    }
+
+    public ServiceFactory<Identity.Api.Controllers.AuthController> IdentityApi { get; }
+    public ServiceFactory<Manufacturer.Api.Controllers.CatalogController> ManufacturerApi { get; }
+    public ServiceFactory<Agency.Api.Controllers.ImportsController> AgencyApi { get; }
+    public ManufacturerOutage ManufacturerOutage { get; } = new();
+
+    public ApiClient Identity(string? token = null) => new(IdentityApi.CreateClient(), token);
+    public ApiClient Manufacturer(string? token = null) => new(ManufacturerApi.CreateClient(), token);
+    public ApiClient Agency(string? token = null) => new(AgencyApi.CreateClient(), token);
+
+    public static string UniqueName(string prefix) => $"{prefix}-{Guid.NewGuid():N}"[..Math.Min(prefix.Length + 17, 50)];
+
+    /// <summary>A valid, unique 17-character VIN.</summary>
+    public static string UniqueVin() => $"TST{Interlocked.Increment(ref _vinCounter):D14}";
+
+    public async Task<TestAccount> RegisterAsync(IdentityRole role)
+    {
+        var username = UniqueName(role.ToString().ToLowerInvariant());
+
+        var register = await Identity().PostAsync<IdentityDtos.RegisterResponse>("api/auth/register", new
+        {
+            username,
+            password = Password,
+            confirmPassword = Password,
+            role
+        });
+        Assert.That(register.StatusCode, Is.EqualTo(HttpStatusCode.OK), register.Message);
+
+        var login = await Identity().PostAsync<IdentityDtos.LoginResponse>("api/auth/login", new { username, password = Password });
+        Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK), login.Message);
+
+        return new TestAccount(username, login.Data.Token, register.Data.TenantId, register.Data.AccountId);
+    }
+
+    /// <summary>Registers a manufacturer account and creates its profile.</summary>
+    public async Task<TestAccount> CreateManufacturerAsync(string? name = null)
+    {
+        var account = await RegisterAsync(IdentityRole.Manufacturer);
+
+        var profile = await Manufacturer(account.Token).PostAsync<object>("api/manufacturers", new { name = name ?? UniqueName("Acme"), country = "JP" });
+        Assert.That(profile.StatusCode, Is.EqualTo(HttpStatusCode.OK), profile.Message);
+
+        return account;
+    }
+
+    /// <summary>Registers an agency account and creates its profile.</summary>
+    public async Task<TestAccount> CreateAgencyAsync(string? name = null)
+    {
+        var account = await RegisterAsync(IdentityRole.Agency);
+
+        var profile = await Agency(account.Token).PostAsync<object>("api/agencies", new { name = name ?? UniqueName("Agency"), address = "1 Main Street" });
+        Assert.That(profile.StatusCode, Is.EqualTo(HttpStatusCode.OK), profile.Message);
+
+        return account;
+    }
+
+    /// <summary>Creates a model with one variant and <paramref name="vehicleCount"/> available vehicles.</summary>
+    public async Task<TestStock> AddStockAsync(TestAccount manufacturer, int vehicleCount, decimal price = 25_000m, string? modelName = null)
+    {
+        var client = Manufacturer(manufacturer.Token);
+
+        var model = await client.PostAsync<int>("api/models", new { name = modelName ?? UniqueName("Model"), type = MfrVehicleType.Car });
+        Assert.That(model.StatusCode, Is.EqualTo(HttpStatusCode.OK), model.Message);
+
+        var variant = await client.PostAsync<int>($"api/models/{model.Data}/variants", new MfrDtos.CreateVehicleVariantRequest
+        {
+            Name = UniqueName("Variant"),
+            Price = price
+        });
+        Assert.That(variant.StatusCode, Is.EqualTo(HttpStatusCode.OK), variant.Message);
+
+        var vehicleIds = new List<int>();
+        for (int i = 0; i < vehicleCount; i++)
+        {
+            var vehicle = await client.PostAsync<int>("api/vehicles", new { variantId = variant.Data, vin = UniqueVin(), color = "Red" });
+            Assert.That(vehicle.StatusCode, Is.EqualTo(HttpStatusCode.OK), vehicle.Message);
+            vehicleIds.Add(vehicle.Data);
+        }
+
+        return new TestStock(model.Data, variant.Data, price, vehicleIds);
+    }
+
+    /// <summary>Available units of a variant, as reported by the Manufacturer service.</summary>
+    public async Task<int> GetAvailableCountAsync(TestAccount manufacturer, int variantId)
+    {
+        var models = await Manufacturer(manufacturer.Token).GetAsync<List<MfrDtos.VehicleModelDto>>("api/models");
+        Assert.That(models.StatusCode, Is.EqualTo(HttpStatusCode.OK), models.Message);
+
+        return models.Data.SelectMany(m => m.Variants).Single(v => v.Id == variantId).AvailableCount;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await AgencyApi.DisposeAsync();
+        await ManufacturerApi.DisposeAsync();
+        await IdentityApi.DisposeAsync();
+
+        foreach (var connection in _keepAliveConnections)
+        {
+            await connection.DisposeAsync();
+        }
+    }
+
+    /// <summary>
+    /// Creates a named shared in-memory SQLite database. It lives as long as one connection is open,
+    /// so a keep-alive connection is held until the platform is disposed.
+    /// </summary>
+    private string CreateDatabase(string name)
+    {
+        var connectionString = $"Data Source={name}-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
+        var keepAlive = new SqliteConnection(connectionString);
+        keepAlive.Open();
+        _keepAliveConnections.Add(keepAlive);
+        return connectionString;
+    }
+
+    private static Dictionary<string, string> With(Dictionary<string, string> common, Dictionary<string, string> specific)
+    {
+        var result = new Dictionary<string, string>(common);
+        foreach (var (key, value) in specific)
+        {
+            result[key] = value;
+        }
+
+        return result;
+    }
+}
+
+public sealed record TestAccount(string Username, string Token, Guid TenantId, int AccountId);
+
+public sealed record TestStock(int ModelId, int VariantId, decimal Price, List<int> VehicleIds);
+
+public sealed class ManufacturerOutage
+{
+    public volatile bool IsDown;
+}
+
+/// <summary>Throws like a refused connection while the outage is active.</summary>
+public sealed class OutageSimulatingHandler : DelegatingHandler
+{
+    private readonly ManufacturerOutage _outage;
+
+    public OutageSimulatingHandler(ManufacturerOutage outage, HttpMessageHandler innerHandler) : base(innerHandler)
+    {
+        _outage = outage;
+    }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (_outage.IsDown)
+        {
+            throw new HttpRequestException("Connection refused (simulated Manufacturer outage)");
+        }
+
+        return base.SendAsync(request, cancellationToken);
+    }
+}

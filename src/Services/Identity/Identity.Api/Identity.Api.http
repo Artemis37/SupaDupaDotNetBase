@@ -1,0 +1,32 @@
+@Identity_HostAddress = https://localhost:7101
+
+### Register a manufacturer account (role: Manufacturer or Agency)
+POST {{Identity_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "acme-motors",
+  "password": "Str0ng!Passw0rd",
+  "confirmPassword": "Str0ng!Passw0rd",
+  "role": "Manufacturer"
+}
+
+### Register an agency account
+POST {{Identity_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "city-cars",
+  "password": "Str0ng!Passw0rd",
+  "confirmPassword": "Str0ng!Passw0rd",
+  "role": "Agency"
+}
+
+### Login (copy data.token into the other services' .http files)
+POST {{Identity_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "acme-motors",
+  "password": "Str0ng!Passw0rd"
+}

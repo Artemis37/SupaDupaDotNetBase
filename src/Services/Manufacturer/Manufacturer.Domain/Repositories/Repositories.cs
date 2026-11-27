@@ -1,0 +1,50 @@
+using Manufacturer.Domain.Enums;
+using Manufacturer.Domain.Models;
+using Manufacturer.Domain.ReadModels;
+using Shared.Application.Interfaces;
+
+namespace Manufacturer.Domain.Repositories
+{
+    public interface IManufacturerRepository : IRepository<ManufacturerProfile>
+    {
+        Task<bool> ExistsAsync(Guid id);
+    }
+
+    public interface IVehicleModelRepository : IRepository<VehicleModel>
+    {
+        Task<bool> NameExistsAsync(Guid manufacturerId, string name);
+
+        /// <summary>The manufacturer's models with their variants.</summary>
+        Task<List<VehicleModel>> GetByManufacturerAsync(Guid manufacturerId);
+    }
+
+    public interface IVehicleVariantRepository : IRepository<VehicleVariant>
+    {
+        /// <summary>Variant with its model and the model's manufacturer, or null.</summary>
+        Task<VehicleVariant?> GetWithModelAsync(int id);
+
+        /// <summary>Number of available vehicles per variant id (variants without stock are omitted).</summary>
+        Task<Dictionary<int, int>> GetAvailableCountsAsync(IReadOnlyCollection<int> variantIds);
+
+        Task<(List<CatalogEntry> Items, int TotalCount)> GetCatalogAsync(string? searchText, VehicleType? type, int pageNumber, int pageSize);
+    }
+
+    public interface IVehicleRepository : IRepository<Vehicle>
+    {
+        Task<bool> VinExistsAsync(string vin);
+
+        Task<(List<Vehicle> Vehicles, int TotalCount)> GetPagedAsync(
+            Guid manufacturerId, int? variantId, VehicleStatus? status, string? searchText, int pageNumber, int pageSize);
+
+        /// <summary>Tracked vehicles with variant, model and manufacturer loaded.</summary>
+        Task<List<Vehicle>> GetByIdsWithDetailsAsync(IReadOnlyCollection<int> ids);
+
+        /// <summary>Up to <paramref name="take"/> tracked available vehicles of the variant (oldest first), with details loaded.</summary>
+        Task<List<Vehicle>> GetAvailableByVariantAsync(int variantId, int take);
+    }
+
+    public interface IBuyRequestRepository : IRepository<BuyRequest>
+    {
+        Task<(List<BuyRequest> BuyRequests, int TotalCount)> GetPagedByManufacturerAsync(Guid manufacturerId, int pageNumber, int pageSize);
+    }
+}

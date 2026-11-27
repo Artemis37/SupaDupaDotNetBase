@@ -1,0 +1,60 @@
+@Manufacturer_HostAddress = https://localhost:7102
+# Token of a Manufacturer account from Identity.Api /api/auth/login
+@ManufacturerToken = paste-token-here
+
+### Create the manufacturer profile
+POST {{Manufacturer_HostAddress}}/api/manufacturers
+Authorization: Bearer {{ManufacturerToken}}
+Content-Type: application/json
+
+{
+  "name": "Acme Motors",
+  "country": "Japan"
+}
+
+### Create a model (returns the model id)
+POST {{Manufacturer_HostAddress}}/api/models
+Authorization: Bearer {{ManufacturerToken}}
+Content-Type: application/json
+
+{
+  "name": "Roadster",
+  "type": "Car"
+}
+
+### Add a variant to model 1 (returns the variant id)
+POST {{Manufacturer_HostAddress}}/api/models/1/variants
+Authorization: Bearer {{ManufacturerToken}}
+Content-Type: application/json
+
+{
+  "name": "Roadster GT",
+  "price": 25000
+}
+
+### Add a vehicle unit to variant 1's stock
+POST {{Manufacturer_HostAddress}}/api/vehicles
+Authorization: Bearer {{ManufacturerToken}}
+Content-Type: application/json
+
+{
+  "variantId": 1,
+  "vin": "1HGCM82633A004352",
+  "color": "Red"
+}
+
+### Models with variants and available stock
+GET {{Manufacturer_HostAddress}}/api/models
+Authorization: Bearer {{ManufacturerToken}}
+
+### Vehicles (filters: variantId, status=Available|Sold, searchText)
+GET {{Manufacturer_HostAddress}}/api/vehicles?status=Available
+Authorization: Bearer {{ManufacturerToken}}
+
+### Export catalog of all manufacturers (any role)
+GET {{Manufacturer_HostAddress}}/api/catalog
+Authorization: Bearer {{ManufacturerToken}}
+
+### Buy requests received
+GET {{Manufacturer_HostAddress}}/api/buy-requests
+Authorization: Bearer {{ManufacturerToken}}
