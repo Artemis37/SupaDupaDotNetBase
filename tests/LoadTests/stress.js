@@ -1,0 +1,245 @@
+// Stress test for the Identity, Manufacturer and Agency APIs (k6).
+//
+// 1. Start the APIs with CPU/memory limits and rate limiting off (from the repo root):
+//      docker compose -f docker-compose.yml -f docker-compose.loadtest.yml up -d
+//
+// 2. Run it (from the repo root):
+//      k6 run tests/LoadTests/stress.js
+//      k6 run -e PEAK_VUS=400 -e STAGE=3m -e WRITE_RATIO=0.3 tests/LoadTests/stress.js
+//
+//    Live dashboard on http://localhost:5665 plus an HTML report at the end:
+//      $env:K6_WEB_DASHBOARD="true"; $env:K6_WEB_DASHBOARD_EXPORT="tests/LoadTests/results/stress-report.html"; k6 run tests/LoadTests/stress.js
+//
+// Load profile (ramping virtual users, each stage STAGE long, ~12 min by default):
+//   ramp to 25% of PEAK_VUS -> ramp to 50% -> hold -> ramp to 100% -> hold at peak -> ramp down (recovery)
+// Look for the point where requests/s stops growing while p95/p99 latency keeps climbing: that is the
+// capacity of the APIs under the limits in docker-compose.loadtest.yml.
+//
+// Options (-e NAME=value):
+//   PEAK_VUS      peak virtual users                               (default 200)
+//   STAGE         length of each stage                             (default 2m)
+//   WRITE_RATIO   share of iterations that write instead of read   (default 0.2)
+//   AGENCIES      agency accounts, spread over both Agency shards  (default 4)
+//   THINK_MS      max random pause per iteration, in ms            (default 300)
+//   IDENTITY_URL / MANUFACTURER_URL / AGENCY_URL                   (default http://localhost:5101 / 5102 / 5103)
+//
+// Setup registers fresh accounts on every run (one manufacturer with 3 variants, AGENCIES agencies), and the
+// write flows add vehicles, imports, customers and sales to the databases. It needs rate limiting disabled:
+// otherwise register/login allow only 5 attempts per 15 minutes per IP.
+//
+// Iteration mix:
+//   reads  (1 - WRITE_RATIO): one random GET of agency inventory, transactions, customers, profile,
+//                             manufacturer catalog, vehicles, models (with stock counts) or buy requests
+//   writes (WRITE_RATIO):     40% create a customer
+//                             30% manufacturer adds a vehicle -> agency imports it (Agency calls Manufacturer)
+//                             30% the same, then the agency creates a customer and sells the vehicle
+
+import http from 'k6/http';
+import { check, fail, sleep } from 'k6';
+import exec from 'k6/execution';
+
+const IDENTITY = __ENV.IDENTITY_URL || 'http://localhost:5101';
+const MANUFACTURER = __ENV.MANUFACTURER_URL || 'http://localhost:5102';
+const AGENCY = __ENV.AGENCY_URL || 'http://localhost:5103';
+
+const PEAK_VUS = parseInt(__ENV.PEAK_VUS || '200', 10);
+const STAGE = __ENV.STAGE || '2m';
+const WRITE_RATIO = parseFloat(__ENV.WRITE_RATIO || '0.2');
+const AGENCY_COUNT = parseInt(__ENV.AGENCIES || '4', 10);
+const THINK_MS = parseInt(__ENV.THINK_MS || '300', 10);
+
+const PASSWORD = 'Str0ng!Passw0rd';
+const VARIANT_COUNT = 3;
+const COLORS = ['Red', 'Blue', 'Black', 'White', 'Silver'];
+// VIN characters accepted by the Manufacturer API: digits and capitals except I, O, Q.
+const VIN_ALPHABET = 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789';
+
+// Tag values used for per-endpoint latency in the summary.
+const ENDPOINTS = [
+  'inventory', 'transactions', 'customers', 'agency-me',
+  'catalog', 'vehicles', 'models', 'buy-requests',
+  'create-customer', 'create-vehicle', 'import', 'sell',
+];
+
+export const options = {
+  scenarios: {
+    stress: {
+      executor: 'ramping-vus',
+      startVUs: 0,
+      stages: [
+        { duration: STAGE, target: Math.ceil(PEAK_VUS * 0.25) }, // warm up
+        { duration: STAGE, target: Math.ceil(PEAK_VUS * 0.5) },  // normal load
+        { duration: STAGE, target: Math.ceil(PEAK_VUS * 0.5) },  // hold
+        { duration: STAGE, target: PEAK_VUS },                   // push to peak
+        { duration: STAGE, target: PEAK_VUS },                   // hold at peak
+        { duration: STAGE, target: 0 },                          // recovery
+      ],
+      gracefulRampDown: '30s',
+    },
+  },
+  setupTimeout: '2m',
+  // A stress test is expected to break limits at the top end; these mark where it happened.
+  thresholds: {
+    'http_req_failed{scenario:stress}': ['rate<0.01'],
+    'http_req_duration{scenario:stress}': ['p(95)<1000', 'p(99)<2500'],
+    'checks{scenario:stress}': ['rate>0.99'],
+    // Listed so the summary shows p95 per endpoint.
+    ...Object.fromEntries(ENDPOINTS.map((e) => [`http_req_duration{endpoint:${e}}`, ['p(95)<2000']])),
+  },
+  summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
+};
+
+// ---------- setup: accounts, profiles and stock ----------
+
+export function setup() {
+  const runId = Date.now().toString(36);
+
+  const manufacturerToken = createAccount('Manufacturer', `${runId}-0`);
+  setupPost(`${MANUFACTURER}/api/manufacturers`, { name: `K6 Motors ${runId}`, country: 'JP' }, manufacturerToken, 'Create manufacturer profile');
+
+  const variantIds = [];
+  for (let i = 0; i < VARIANT_COUNT; i++) {
+    const modelId = setupPost(`${MANUFACTURER}/api/models`, { name: `K6 Model ${runId}-${i}`, type: 'Car' }, manufacturerToken, 'Create model');
+    variantIds.push(setupPost(
+      `${MANUFACTURER}/api/models/${modelId}/variants`,
+      { name: `K6 Variant ${runId}-${i}`, price: 20000 + i * 5000 },
+      manufacturerToken,
+      'Create variant'));
+  }
+
+  const agencyTokens = [];
+  for (let i = 0; i < AGENCY_COUNT; i++) {
+    const token = createAccount('Agency', `${runId}-${i}`);
+    setupPost(`${AGENCY}/api/agencies`, { name: `K6 Agency ${runId}-${i}`, address: '1 Load Street' }, token, 'Create agency profile');
+    agencyTokens.push(token);
+  }
+
+  return { manufacturerToken, variantIds, agencyTokens };
+}
+
+function createAccount(role, suffix) {
+  const username = `k6-${role.toLowerCase()}-${suffix}`;
+  setupPost(`${IDENTITY}/api/auth/register`, { username, password: PASSWORD, confirmPassword: PASSWORD, role }, null, `Register ${username}`);
+  return setupPost(`${IDENTITY}/api/auth/login`, { username, password: PASSWORD }, null, `Login ${username}`).token;
+}
+
+/** POST during setup: fails the whole run on any error and returns the response's `data`. */
+function setupPost(url, body, token, what) {
+  const res = http.post(url, JSON.stringify(body), { headers: headers(token), tags: { endpoint: 'setup', name: 'setup' } });
+  if (res.status === 429) {
+    fail(`${what}: 429 Too Many Requests. Start the APIs with docker-compose.loadtest.yml (it disables rate limiting).`);
+  }
+  if (!isOk(res)) {
+    fail(`${what} failed: ${res.status} ${res.body}`);
+  }
+  return res.json('data');
+}
+
+// ---------- test iterations ----------
+
+const READS = [
+  (d, agencyToken) => get(`${AGENCY}/api/inventory?status=InStock&pageSize=20`, agencyToken, 'inventory'),
+  (d, agencyToken) => get(`${AGENCY}/api/transactions?pageSize=20`, agencyToken, 'transactions'),
+  (d, agencyToken) => get(`${AGENCY}/api/customers?pageSize=20`, agencyToken, 'customers'),
+  (d, agencyToken) => get(`${AGENCY}/api/agencies/me`, agencyToken, 'agency-me'),
+  (d, agencyToken) => get(`${MANUFACTURER}/api/catalog?pageSize=20`, agencyToken, 'catalog'),
+  (d) => get(`${MANUFACTURER}/api/vehicles?status=Available&pageSize=20`, d.manufacturerToken, 'vehicles'),
+  (d) => get(`${MANUFACTURER}/api/models`, d.manufacturerToken, 'models'),
+  (d) => get(`${MANUFACTURER}/api/buy-requests?pageSize=20`, d.manufacturerToken, 'buy-requests'),
+];
+
+export default function (data) {
+  // Each VU sticks to one agency, so the load is spread over the agencies (and their shards).
+  const agencyToken = data.agencyTokens[(exec.vu.idInTest - 1) % data.agencyTokens.length];
+
+  if (Math.random() < WRITE_RATIO) {
+    write(data, agencyToken);
+  } else {
+    pick(READS)(data, agencyToken);
+  }
+
+  sleep((Math.random() * THINK_MS) / 1000);
+}
+
+function write(data, agencyToken) {
+  const roll = Math.random();
+  if (roll < 0.4) {
+    createCustomer(agencyToken);
+    return;
+  }
+
+  const importedVehicleId = restockAndImport(data, agencyToken);
+  if (importedVehicleId && roll >= 0.7) {
+    const customerId = createCustomer(agencyToken);
+    if (customerId) {
+      post(`${AGENCY}/api/inventory/${importedVehicleId}/sell`, agencyToken, { customerId, salePrice: 30000 }, 'sell');
+    }
+  }
+}
+
+/** The manufacturer adds one vehicle and the agency imports exactly that vehicle. Returns the agency's imported vehicle id. */
+function restockAndImport(data, agencyToken) {
+  const vehicle = post(
+    `${MANUFACTURER}/api/vehicles`,
+    data.manufacturerToken,
+    { variantId: pick(data.variantIds), vin: randomVin(), color: pick(COLORS) },
+    'create-vehicle');
+  if (!isOk(vehicle)) {
+    return null;
+  }
+
+  const imported = post(`${AGENCY}/api/imports`, agencyToken, { vehicleIds: [vehicle.json('data')] }, 'import');
+  return isOk(imported) ? imported.json('data.vehicles.0.id') : null;
+}
+
+function createCustomer(agencyToken) {
+  const id = `${exec.vu.idInTest}-${exec.vu.iterationInScenario}-${Math.floor(Math.random() * 1e6)}`;
+  const res = post(
+    `${AGENCY}/api/customers`,
+    agencyToken,
+    { fullName: `K6 Customer ${id}`, email: `k6.${id}@example.com`, phoneNumber: '+1 555 0100' },
+    'create-customer');
+  return isOk(res) ? res.json('data') : null;
+}
+
+// ---------- helpers ----------
+
+function get(url, token, endpoint) {
+  const res = http.get(url, { headers: headers(token), tags: { endpoint, name: endpoint } });
+  checkOk(res, endpoint);
+  return res;
+}
+
+function post(url, token, body, endpoint) {
+  const res = http.post(url, JSON.stringify(body), { headers: headers(token), tags: { endpoint, name: endpoint } });
+  checkOk(res, endpoint);
+  return res;
+}
+
+function checkOk(res, endpoint) {
+  check(res, { [`${endpoint} is 2xx`]: isOk });
+}
+
+function isOk(res) {
+  return res.status >= 200 && res.status < 300;
+}
+
+function headers(token) {
+  const h = { 'Content-Type': 'application/json' };
+  if (token) {
+    h.Authorization = `Bearer ${token}`;
+  }
+  return h;
+}
+
+function pick(items) {
+  return items[Math.floor(Math.random() * items.length)];
+}
+
+function randomVin() {
+  let vin = 'K6';
+  for (let i = 0; i < 15; i++) {
+    vin += VIN_ALPHABET[Math.floor(Math.random() * VIN_ALPHABET.length)];
+  }
+  return vin;
+}

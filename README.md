@@ -206,6 +206,8 @@ dotnet test SupaDupaDotNetBase.slnx
 - `tests/IntegrationTests` – runs all three services in memory (`WebApplicationFactory`) on SQLite in-memory databases
   (two Agency shards, schema created from the EF model) and tests the full flows: auth, stock, buy requests, imports through real HTTP between services,
   sales, shard placement/isolation, and the Agency service working while the Manufacturer service is down.
+- `tests/LoadTests` – k6 stress test against the Docker stack, with CPU/memory-limited APIs from
+  `docker-compose.loadtest.yml`. See [tests/LoadTests/README.md](tests/LoadTests/README.md).
 
 ---
 
@@ -274,8 +276,10 @@ SupaDupaBase/
 ├── tests/
 │   ├── Shared.Tests/
 │   ├── Manufacturer.Application.Tests/
-│   └── IntegrationTests/
+│   ├── IntegrationTests/
+│   └── LoadTests/                 # k6 stress test
 ├── docker-compose.yml             # The three services (SQL Server and Liquibase are run separately)
+├── docker-compose.loadtest.yml    # Load-test overrides: CPU/memory limits, rate limiting off
 ├── docker-compose.dcproj          # Visual Studio project to run/debug the compose stack (F5)
 ├── Directory.Build.props          # Shared project settings (net10.0, nullable, implicit usings)
 └── SupaDupaDotNetBase.slnx
