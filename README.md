@@ -82,7 +82,7 @@ by a global query filter.
 
 - .NET 10 SDK
 - SQL Server (local or remote)
-- Docker (to run the Liquibase schema migrations), or a local Liquibase 5 install with the SQL Server JDBC driver
+- Liquibase 5 with the SQL Server JDBC driver (to apply the schema by hand)
 - A trusted ASP.NET Core development certificate for the HTTPS calls between services:
   `dotnet dev-certs https --trust`
 
@@ -108,12 +108,7 @@ so apply it before starting the services.
 
 ### 2. Run
 
-Create the databases and apply the schema (here against a SQL Server on the host, port 1433):
-
-```bash
-docker build -t supadupa/db-migrations src/Database
-docker run --rm -e DB_HOST=host.docker.internal -e DB_PASSWORD=Password@1 supadupa/db-migrations
-```
+Create the databases and apply the schema with Liquibase; the commands are in [src/Database/README.md](src/Database/README.md).
 
 Then start the three services (each in its own terminal), or use a multi-project start in Visual Studio / Rider:
 
@@ -127,8 +122,9 @@ Swagger UI is available at `/swagger` in Development. Each API project has a `.h
 
 ### 2b. Run with Docker Compose
 
-`docker-compose.yml` starts SQL Server, runs the Liquibase migrations (`db-migrations`, which creates missing databases,
-applies the changelogs and exits) and then the three services; no local SQL Server, .NET SDK or dev certificate is needed:
+`docker-compose.yml` starts the three services; no .NET SDK or dev certificate is needed. SQL Server is not part of the
+stack: the services connect to your own SQL Server, by default the one on the host's port 1433 (`host.docker.internal,1433`).
+Apply the schema to it with Liquibase first (see [src/Database/README.md](src/Database/README.md)), then:
 
 ```bash
 docker compose up --build -d
@@ -139,11 +135,10 @@ docker compose up --build -d
 | Identity | http://localhost:5101/swagger |
 | Manufacturer | http://localhost:5102/swagger |
 | Agency | http://localhost:5103/swagger |
-| SQL Server | `localhost,14333` (user `sa`; port 14333 so it does not clash with a local SQL Server on 1433) |
 
 Inside the compose network the services use plain HTTP (Agency calls `http://manufacturer:8080`). Settings come from
-environment variables in the compose file; override `MSSQL_SA_PASSWORD`, `JWT_SECRET_KEY` or `ASPNETCORE_ENVIRONMENT`
-from your shell or a `.env` file. Database files persist in the `sqlserver-data` volume (`docker compose down -v` removes them).
+environment variables in the compose file; override `DB_SERVER`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET_KEY` or
+`ASPNETCORE_ENVIRONMENT` from your shell or a `.env` file.
 
 Try the outage behaviour with `docker compose stop manufacturer`: Agency's inventory, customers and sales keep working and
 imports return `503` until `docker compose start manufacturer`.
@@ -174,7 +169,8 @@ response. See [src/Frontend/README.md](src/Frontend/README.md).
 
 ### 3. Database schema (Liquibase)
 
-The schema lives in `src/Database` as Liquibase changelogs (formatted SQL), one per database:
+The schema lives in `src/Database` as Liquibase changelogs (formatted SQL), one per database. Liquibase is run by hand;
+the frequently used commands are in [src/Database/README.md](src/Database/README.md).
 
 | Changelog | Database(s) |
 |-----------|-------------|
@@ -182,11 +178,10 @@ The schema lives in `src/Database` as Liquibase changelogs (formatted SQL), one 
 | `manufacturer/changelog.yaml` | `SupaDupaManufacturer` |
 | `agency/changelog.yaml` | every Agency shard (`SupaDupaAgencyShard1`, `SupaDupaAgencyShard2`, ...) |
 
-`src/Database/Dockerfile` builds Liquibase 5 plus the SQL Server JDBC driver and the changelogs. Its entry point,
-`update.sh`, creates any missing database and runs `update` for each changelog. Settings are environment variables:
-`DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `IDENTITY_DB`, `MANUFACTURER_DB`, `AGENCY_SHARD_DBS` (space-separated),
-`CREATE_DATABASES`, and `LIQUIBASE_COMMAND` (default `update`; e.g. `status --verbose` or `update-sql` to preview).
-When you add a shard, add its database to `AGENCY_SHARD_DBS` as well as to `Sharding:Shards`.
+Each database has a Liquibase settings file in `src/Database` (`identity.properties`, `manufacturer.properties`,
+`agency-shard1.properties`, ...) with its server, credentials and changelog, so applying the schema is
+`liquibase --defaults-file=identity.properties update` run from that folder. When you add a shard, add a settings file
+for it as well as an entry in `Sharding:Shards`.
 
 To change the schema:
 
@@ -195,8 +190,7 @@ To change the schema:
 2. Make the same change to the EF Core model (entity + `OnModelCreating`), which is still the mapping the services use and
    the schema the integration tests create on SQLite.
 
-If you run a local Liquibase install instead of the image, run it from `src/Database` and pass the changelog path relative
-to that folder (e.g. `--changelog-file=agency/changelog.yaml`). Liquibase identifies changesets by that path.
+Always run Liquibase from `src/Database`: it identifies changesets by the changelog path (e.g. `agency/changelog.yaml`).
 
 The baseline changesets (`001-initial-schema.sql`) are skipped (marked as ran) for tables that already exist, so databases
 created by the old EF Core migrations are adopted with their data. Their `__EFMigrationsHistory` table is dropped.
@@ -275,13 +269,13 @@ SupaDupaBase/
 │   │   ├── Identity/      Identity.Api | .Application | .Domain | .Infrastructure
 │   │   ├── Manufacturer/  Manufacturer.Api | .Application | .Domain | .Infrastructure
 │   │   └── Agency/        Agency.Api | .Application | .Domain | .Infrastructure
-│   ├── Database/          # Liquibase changelogs (identity, manufacturer, agency) + migrations image
+│   ├── Database/          # Liquibase changelogs + one settings file per database
 │   └── Frontend/          # Angular test UI for the three APIs
 ├── tests/
 │   ├── Shared.Tests/
 │   ├── Manufacturer.Application.Tests/
 │   └── IntegrationTests/
-├── docker-compose.yml             # SQL Server + Liquibase migrations + the three services
+├── docker-compose.yml             # The three services (SQL Server and Liquibase are run separately)
 ├── docker-compose.dcproj          # Visual Studio project to run/debug the compose stack (F5)
 ├── Directory.Build.props          # Shared project settings (net10.0, nullable, implicit usings)
 └── SupaDupaDotNetBase.slnx

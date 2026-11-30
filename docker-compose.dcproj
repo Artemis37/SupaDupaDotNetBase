@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Visual Studio Docker Compose project: set it as the startup project and press F5 to run
-     SQL Server + Identity, Manufacturer and Agency from docker-compose.yml with the debugger attached. -->
+     Identity, Manufacturer and Agency from docker-compose.yml with the debugger attached (SQL Server runs separately). -->
 <Project ToolsVersion="15.0" Sdk="Microsoft.Docker.Sdk">
   <PropertyGroup Label="Globals">
     <ProjectVersion>2.1</ProjectVersion>

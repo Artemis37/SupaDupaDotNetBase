@@ -1,22 +1,25 @@
-# Local stack: SQL Server, the Liquibase schema migrations, and the Identity, Manufacturer and Agency services.
+# Local stack: the Identity, Manufacturer and Agency services.
 #
 #   docker compose up --build -d
+#
+# SQL Server is not part of this stack: the services connect to your own SQL Server, by default the one published
+# on the host's port 1433 (host.docker.internal). Apply the Liquibase changelogs to it by hand first (see src/Database/README.md).
 #
 #   Identity      http://localhost:5101/swagger
 #   Manufacturer  http://localhost:5102/swagger
 #   Agency        http://localhost:5103/swagger
-#   SQL Server    localhost,14333  (user sa)
 #
 # Override the defaults with environment variables or a .env file next to this file:
-#   MSSQL_SA_PASSWORD, JWT_SECRET_KEY, ASPNETCORE_ENVIRONMENT
+#   DB_SERVER (host.docker.internal,1433), DB_USER (sa), DB_PASSWORD (Password@1),
+#   JWT_SECRET_KEY, ASPNETCORE_ENVIRONMENT
 
 name: supadupa
 
 x-service-defaults: &service-defaults
   restart: unless-stopped
-  depends_on:
-    db-migrations:
-      condition: service_completed_successfully
+  # Makes host.docker.internal resolve on Linux too (Docker Desktop provides it already).
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
 
 x-common-env: &common-env
   ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
@@ -29,38 +32,6 @@ x-common-env: &common-env
   Cors__AllowedOrigins__0: "*"
 
 services:
-  sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-Password@1}
-    ports:
-      - "14333:1433"
-    volumes:
-      - sqlserver-data:/var/opt/mssql
-    healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
-      interval: 10s
-      timeout: 5s
-      retries: 12
-      start_period: 20s
-
-  # Creates the databases if needed and applies the Liquibase changelogs in src/Database, then exits.
-  # The services start only after it succeeds; they no longer create or migrate their schema.
-  db-migrations:
-    image: supadupa/db-migrations
-    build:
-      context: src/Database
-    depends_on:
-      sqlserver:
-        condition: service_healthy
-    environment:
-      DB_HOST: sqlserver
-      DB_PASSWORD: ${MSSQL_SA_PASSWORD:-Password@1}
-      IDENTITY_DB: SupaDupaIdentity
-      MANUFACTURER_DB: SupaDupaManufacturer
-      AGENCY_SHARD_DBS: SupaDupaAgencyShard1 SupaDupaAgencyShard2
-
   identity:
     <<: *service-defaults
     image: supadupa/identity-api
@@ -69,7 +40,7 @@ services:
       dockerfile: src/Services/Identity/Identity.Api/Dockerfile
     environment:
       <<: *common-env
-      ConnectionStrings__Identity: Server=sqlserver;Database=SupaDupaIdentity;User Id=sa;Password=${MSSQL_SA_PASSWORD:-Password@1};TrustServerCertificate=true;
+      ConnectionStrings__Identity: Server=${DB_SERVER:-host.docker.internal,1433};Database=SupaDupaIdentity;User Id=${DB_USER:-sa};Password=${DB_PASSWORD:-Password@1};TrustServerCertificate=true;
     ports:
       - "5101:8080"
 
@@ -81,7 +52,7 @@ services:
       dockerfile: src/Services/Manufacturer/Manufacturer.Api/Dockerfile
     environment:
       <<: *common-env
-      ConnectionStrings__Manufacturer: Server=sqlserver;Database=SupaDupaManufacturer;User Id=sa;Password=${MSSQL_SA_PASSWORD:-Password@1};TrustServerCertificate=true;
+      ConnectionStrings__Manufacturer: Server=${DB_SERVER:-host.docker.internal,1433};Database=SupaDupaManufacturer;User Id=${DB_USER:-sa};Password=${DB_PASSWORD:-Password@1};TrustServerCertificate=true;
     ports:
       - "5102:8080"
 
@@ -92,8 +63,6 @@ services:
       context: .
       dockerfile: src/Services/Agency/Agency.Api/Dockerfile
     depends_on:
-      db-migrations:
-        condition: service_completed_successfully
       manufacturer:
         condition: service_started
     environment:
@@ -102,11 +71,8 @@ services:
       Services__Manufacturer__BaseUrl: http://manufacturer:8080
       Sharding__VirtualNodesPerShard: "150"
       Sharding__Shards__0__Name: agency-shard-1
-      Sharding__Shards__0__ConnectionString: Server=sqlserver;Database=SupaDupaAgencyShard1;User Id=sa;Password=${MSSQL_SA_PASSWORD:-Password@1};TrustServerCertificate=true;
+      Sharding__Shards__0__ConnectionString: Server=${DB_SERVER:-host.docker.internal,1433};Database=SupaDupaAgencyShard1;User Id=${DB_USER:-sa};Password=${DB_PASSWORD:-Password@1};TrustServerCertificate=true;
       Sharding__Shards__1__Name: agency-shard-2
-      Sharding__Shards__1__ConnectionString: Server=sqlserver;Database=SupaDupaAgencyShard2;User Id=sa;Password=${MSSQL_SA_PASSWORD:-Password@1};TrustServerCertificate=true;
+      Sharding__Shards__1__ConnectionString: Server=${DB_SERVER:-host.docker.internal,1433};Database=SupaDupaAgencyShard2;User Id=${DB_USER:-sa};Password=${DB_PASSWORD:-Password@1};TrustServerCertificate=true;
     ports:
       - "5103:8080"
-
-volumes:
-  sqlserver-data:
