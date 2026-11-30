@@ -34,6 +34,11 @@ liquibase --defaults-file=agency-shard1.properties update
 liquibase --defaults-file=agency-shard2.properties update
 ```
 
+## Test data
+
+`Seeder/` is a console app (`Database.Seeder` in the solution) that wipes the four databases and fills them with
+millions of skewed rows for query performance testing. See `Seeder/README.md`.
+
 ## Other commands
 
 ```powershell

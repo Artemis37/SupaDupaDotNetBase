@@ -1,0 +1,15 @@
+{
+  "profiles": {
+    "Seed (full, ~10M vehicles)": {
+      "commandName": "Project"
+    },
+    "Seed (1% scale, quick check)": {
+      "commandName": "Project",
+      "commandLineArgs": "--scale 0.01"
+    },
+    "Wipe only": {
+      "commandName": "Project",
+      "commandLineArgs": "--wipe-only"
+    }
+  }
+}

@@ -3,6 +3,9 @@
     <Build />
   </Project>
   <Folder Name="/src/" />
+  <Folder Name="/src/Database/">
+    <Project Path="src/Database/Seeder/Database.Seeder.csproj" />
+  </Folder>
   <Folder Name="/src/Services/" />
   <Folder Name="/src/Services/Agency/">
     <Project Path="src/Services/Agency/Agency.Api/Agency.Api.csproj" />
