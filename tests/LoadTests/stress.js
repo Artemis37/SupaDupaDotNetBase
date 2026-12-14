@@ -20,7 +20,10 @@
 //   STAGE         length of each stage                             (default 2m)
 //   WRITE_RATIO   share of iterations that write instead of read   (default 0.2)
 //   AGENCIES      agency accounts, spread over both Agency shards  (default 4)
-//   THINK_MS      max random pause per iteration, in ms            (default 300)
+//   THINK_MS      max random pause per iteration, in ms            (default 300, 0 with RATE)
+//   RATE          constant-rate mode instead of the ramp: target HTTP requests per second
+//   DURATION      how long constant-rate mode runs                  (default 24h; run-stress.ps1 stops it on Esc)
+//   MAX_VUS       requests in flight in constant-rate mode          (default 2 x RATE, between 100 and 1000)
 //   IDENTITY_URL / MANUFACTURER_URL / AGENCY_URL                   (default http://localhost:5101 / 5102 / 5103)
 //
 // Setup registers fresh accounts on every run (one manufacturer with 3 variants, AGENCIES agencies), and the
@@ -46,7 +49,20 @@ const PEAK_VUS = parseInt(__ENV.PEAK_VUS || '200', 10);
 const STAGE = __ENV.STAGE || '2m';
 const WRITE_RATIO = parseFloat(__ENV.WRITE_RATIO || '0.2');
 const AGENCY_COUNT = parseInt(__ENV.AGENCIES || '4', 10);
-const THINK_MS = parseInt(__ENV.THINK_MS || '300', 10);
+// Constant-rate mode: RATE = target HTTP requests per second, kept up for DURATION (run-stress.ps1 uses it).
+const RATE = parseFloat(__ENV.RATE || '0');
+const DURATION = __ENV.DURATION || '24h';
+// In constant-rate mode a pause would only tie up virtual users, so it is off unless set.
+const THINK_MS = parseInt(__ENV.THINK_MS || (RATE > 0 ? '0' : '300'), 10);
+// Average HTTP requests per iteration: a read is 1 request; a write is 1 (customer), 2 (vehicle + import)
+// or 4 (vehicle + import + customer + sale), picked 40% / 30% / 30%.
+const REQUESTS_PER_ITERATION = 1 + WRITE_RATIO * (0.4 * 1 + 0.3 * 2 + 0.3 * 4 - 1);
+// Iterations per minute that produce RATE requests per second.
+const ITERATIONS_PER_MINUTE = Math.max(1, Math.round((RATE * 60) / REQUESTS_PER_ITERATION));
+// Cap on requests in flight. When the API is slower than the rate needs, k6 runs out of free virtual users and
+// counts the missed starts as dropped_iterations instead of opening ever more connections (tens of thousands
+// of sockets exhaust Windows and crash k6).
+const MAX_VUS = parseInt(__ENV.MAX_VUS || String(Math.min(1000, Math.max(100, Math.ceil(RATE * 2)))), 10);
 
 const PASSWORD = 'Str0ng!Passw0rd';
 const VARIANT_COUNT = 3;
@@ -61,8 +77,21 @@ const ENDPOINTS = [
   'create-customer', 'create-vehicle', 'import', 'sell',
 ];
 
+// Fixed request rate: k6 starts iterations on schedule whatever the response times, so a slow API shows up as
+// rising latency and "dropped_iterations" (not enough free virtual users to keep the rate).
+const constantRate = {
+  stress: {
+    executor: 'constant-arrival-rate',
+    rate: ITERATIONS_PER_MINUTE,
+    timeUnit: '1m',
+    duration: DURATION,
+    preAllocatedVUs: Math.min(MAX_VUS, Math.max(10, Math.ceil(RATE))),
+    maxVUs: MAX_VUS,
+  },
+};
+
 export const options = {
-  scenarios: {
+  scenarios: RATE > 0 ? constantRate : {
     stress: {
       executor: 'ramping-vus',
       startVUs: 0,

@@ -5,6 +5,7 @@
 | File | Purpose |
 |---|---|
 | [`stress.js`](stress.js) | The k6 stress script: logs in once, then sends a mix of reads and writes to all three APIs. |
+| [`run-stress.ps1`](run-stress.ps1) | Asks for a number of requests per second and keeps that rate until you press Esc. |
 | [`../../docker-compose.loadtest.yml`](../../docker-compose.loadtest.yml) | Compose override that limits each API's CPU and memory and turns off rate limiting. |
 
 ## Prerequisites
@@ -41,6 +42,55 @@ k6 run -e PEAK_VUS=4 -e STAGE=5s -e AGENCIES=2 tests/LoadTests/stress.js
 ```
 
 `tests/LoadTests/results/` is git-ignored.
+
+### Fixed rate until you press Esc
+
+`run-stress.ps1` asks for the number of **requests per second**, then sends that rate until you press **Esc** or
+**Ctrl+C**. k6 runs in the background. While it runs, a single status line updates in place:
+
+```powershell
+.\tests\LoadTests\run-stress.ps1
+```
+
+```text
+Requests per second: 150
+Target: 150 requests/s. Press Esc or Ctrl+C to stop.
+
+Elapsed 00:03:12 | Requests 28,744 | 149/s | Failed 0 | Dropped 0
+```
+
+The status line shows:
+
+- **Requests:** total sent so far.
+- **/s:** the actual rate over the last 5 seconds.
+- **Failed:** responses that were errors.
+- **Dropped:** requests k6 could not start on time, because all `MAX_VUS` virtual users (1,000 at most by default)
+  were still waiting for responses. This means the API can't keep up with the rate.
+
+Start low (50, 100, 200…). A rate far above the API's capacity, such as 50,000/s, only produces dropped and refused
+requests.
+
+After you stop, k6 finishes the requests still in flight, then prints its summary: latency percentiles per
+endpoint, errors and the actual requests per second. k6's full output is saved to
+`tests/LoadTests/results/run-stress-<date>.log`.
+
+Skip the question with `-Rate`, stop by itself with `-StopAfter <seconds>`, and pass other script options with
+`-ExtraArgs`:
+
+```powershell
+.\tests\LoadTests\run-stress.ps1 -Rate 150 -StopAfter 600 -ExtraArgs @('-e', 'WRITE_RATIO=0.3')
+```
+
+This mode doesn't slow down when the API does: k6 starts requests on schedule whatever the response times. So it
+is the way to find the API's limit:
+
+- **Below the limit:** latency stays flat and the summary's `http_reqs` per second matches your rate.
+- **At the limit:** p95/p99 latency climbs while you watch, and k6 reports `dropped_iterations`. Those are
+  requests it could not start because every virtual user was still waiting on a slow response.
+
+Try increasing rates (50, 100, 150…). The highest one that still meets your latency target is the capacity at the
+current limits. Under the hood it is `k6 run -e RATE=<n> tests/LoadTests/stress.js`, which also works on its own and
+stops after `DURATION` (24h by default).
 
 ## API limits
 
@@ -86,7 +136,10 @@ Pass options with `-e NAME=value`, e.g. `k6 run -e PEAK_VUS=400 -e STAGE=3m test
 | `STAGE` | `2m` | Length of each of the 6 stages |
 | `WRITE_RATIO` | `0.2` | Share of iterations that write instead of read |
 | `AGENCIES` | `4` | Agency accounts. Each virtual user sticks to one, spreading load over both Agency shards. |
-| `THINK_MS` | `300` | Maximum random pause per iteration, in milliseconds |
+| `THINK_MS` | `300` (`0` with `RATE`) | Maximum random pause per iteration, in milliseconds |
+| `RATE` | off | Constant-rate mode instead of the ramp: target HTTP requests per second |
+| `DURATION` | `24h` | How long constant-rate mode runs |
+| `MAX_VUS` | `2 × RATE`, between 100 and 1000 | Requests in flight in constant-rate mode. Past it, k6 counts dropped requests instead of opening more connections. Raise it only if requests are dropped while latency is still low. |
 | `IDENTITY_URL` | `http://localhost:5101` | |
 | `MANUFACTURER_URL` | `http://localhost:5102` | |
 | `AGENCY_URL` | `http://localhost:5103` | |
