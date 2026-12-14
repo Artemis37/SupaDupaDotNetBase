@@ -23,8 +23,8 @@ using Shared.Web.Security;
 namespace Shared.Web.Extensions;
 
 /// <summary>
-/// Hosting setup shared by every web API service: controllers + JSON, Swagger, JWT validation,
-/// CORS, rate limiting, HSTS and the middleware pipeline.
+/// Hosting setup shared by every web API service: logging/tracing/metrics, controllers + JSON, Swagger,
+/// JWT validation, CORS, rate limiting, HSTS and the middleware pipeline.
 /// </summary>
 public static class ServiceDefaultsExtensions
 {
@@ -42,6 +42,8 @@ public static class ServiceDefaultsExtensions
 
     public static WebApplicationBuilder AddServiceDefaults(this WebApplicationBuilder builder, string serviceTitle)
     {
+        builder.AddObservability();
+
         var services = builder.Services;
 
         services.AddControllers()
@@ -100,6 +102,7 @@ public static class ServiceDefaultsExtensions
 
     public static WebApplication UseServiceDefaults(this WebApplication app, string serviceTitle)
     {
+        app.UseObservability();
         app.UseMiddleware<GlobalExceptionMiddleware>();
 
         if (app.Environment.IsDevelopment())

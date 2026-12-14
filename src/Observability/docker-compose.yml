@@ -1,0 +1,111 @@
+# Monitoring stack: OpenTelemetry Collector -> Elastic APM Server -> Elasticsearch, viewed in Kibana.
+#
+#   cp .env.example .env        # then change the passwords
+#   docker compose up -d        # from src/Observability
+#
+#   Kibana          http://localhost:5601   (user "elastic", password ELASTIC_PASSWORD from .env)
+#   Elasticsearch   http://localhost:9200
+#   OTLP (APIs)     grpc localhost:4317, http localhost:4318
+#
+# Separate from the API stack (root docker-compose.yml): the APIs send to host.docker.internal:4317, so either
+# stack can be started or stopped on its own. See README.md for the design and how to query logs, metrics and traces.
+
+name: supadupa-observability
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION:-9.5.7}
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?Copy .env.example to .env and set the passwords}
+      xpack.security.enabled: "true"
+      # Local dev: passwords on, TLS off.
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.transport.ssl.enabled: "false"
+      xpack.license.self_generated.type: basic
+      # Docker Desktop disks fill up easily; don't turn indices read-only at 95% disk usage.
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+      ES_JAVA_OPTS: -Xms${ES_HEAP:-1g} -Xmx${ES_HEAP:-1g}
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    ports:
+      - "${ES_PORT:-9200}:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs -u elastic:$${ELASTIC_PASSWORD} 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s' > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+
+  # One-shot: sets the kibana_system password and creates the least-privilege user APM Server writes with.
+  setup:
+    image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION:-9.5.7}
+    restart: "no"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD}
+      KIBANA_SYSTEM_PASSWORD: ${KIBANA_SYSTEM_PASSWORD:?Set KIBANA_SYSTEM_PASSWORD in .env}
+      APM_WRITER_PASSWORD: ${APM_WRITER_PASSWORD:?Set APM_WRITER_PASSWORD in .env}
+    entrypoint: ["bash", "/setup.sh"]
+    volumes:
+      - ./elasticsearch/setup.sh:/setup.sh:ro
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:${ELASTIC_VERSION:-9.5.7}
+    restart: unless-stopped
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    environment:
+      ELASTICSEARCH_HOSTS: '["http://elasticsearch:9200"]'
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_SYSTEM_PASSWORD}
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY:?Set KIBANA_ENCRYPTION_KEY (32+ characters) in .env}
+      XPACK_SECURITY_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
+      XPACK_REPORTING_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
+    ports:
+      - "${KIBANA_PORT:-5601}:5601"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:5601/api/status > /dev/null"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+
+  # Turns OTLP into Elastic APM data (traces-apm*, logs-apm.app.*, metrics-apm.*) and computes the
+  # latency / throughput / error-rate metrics the Kibana APM UI is built on.
+  apm-server:
+    image: docker.elastic.co/apm/apm-server:${ELASTIC_VERSION:-9.5.7}
+    restart: unless-stopped
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    command: ["--strict.perms=false", "-e"]
+    environment:
+      APM_SECRET_TOKEN: ${APM_SECRET_TOKEN:?Set APM_SECRET_TOKEN in .env}
+      APM_WRITER_PASSWORD: ${APM_WRITER_PASSWORD}
+    volumes:
+      - ./apm-server/apm-server.yml:/usr/share/apm-server/apm-server.yml:ro
+
+  otel-collector:
+    image: otel/opentelemetry-collector:${OTEL_COLLECTOR_VERSION:-0.165.0}
+    restart: unless-stopped
+    depends_on:
+      apm-server:
+        condition: service_started
+    command: ["--config=/etc/otelcol/config.yaml"]
+    environment:
+      APM_SECRET_TOKEN: ${APM_SECRET_TOKEN}
+    volumes:
+      - ./otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "${OTLP_GRPC_PORT:-4317}:4317" # OTLP gRPC (the APIs use this)
+      - "${OTLP_HTTP_PORT:-4318}:4318" # OTLP HTTP
+
+volumes:
+  esdata:

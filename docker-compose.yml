@@ -11,7 +11,10 @@
 #
 # Override the defaults with environment variables or a .env file next to this file:
 #   DB_SERVER (host.docker.internal,1433), DB_USER (sa), DB_PASSWORD (Password@1),
-#   JWT_SECRET_KEY, ASPNETCORE_ENVIRONMENT
+#   JWT_SECRET_KEY, ASPNETCORE_ENVIRONMENT, OTLP_ENDPOINT (http://host.docker.internal:4317)
+#
+# Centralized logs, traces and metrics: start the monitoring stack too (see src/Observability/README.md). The APIs
+# keep working without it.
 
 name: supadupa
 
@@ -30,6 +33,9 @@ x-common-env: &common-env
   Jwt__Audience: SupaDupaBaseAPI
   Jwt__ExpirationMinutes: "60"
   Cors__AllowedOrigins__0: "*"
+  # Logs, traces and metrics go to the OpenTelemetry Collector of the monitoring stack (src/Observability), which
+  # publishes OTLP gRPC on the host's port 4317. Set OTLP_ENDPOINT to empty to turn exporting off.
+  Observability__OtlpEndpoint: ${OTLP_ENDPOINT-http://host.docker.internal:4317}
 
 services:
   identity:

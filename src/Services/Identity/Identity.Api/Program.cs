@@ -6,9 +6,6 @@ const string ServiceTitle = "Identity API";
 
 var builder = WebApplication.CreateBuilder(args);
 
-// TODO: configure logging standard, can be done with Serilog, OpenTelemetry, etc.
-// Export to other logging databases like Loki
-
 builder.AddServiceDefaults(ServiceTitle);
 builder.Services.AddIdentityApplication();
 builder.Services.AddIdentityInfrastructure();

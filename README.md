@@ -101,6 +101,8 @@ by a global query filter.
 | `Services:Manufacturer:BaseUrl` | Agency | URL of the Manufacturer service (`https://localhost:7102` in development). |
 | `Jwt` (`SecretKey`, `Issuer`, `Audience`, `ExpirationMinutes`) | all | Must be identical in every service. Identity signs tokens, the others validate them. |
 | `Cors:AllowedOrigins` | all | Frontend origins, e.g. `http://localhost:4200`. `*` allows any origin (without credentials). |
+| `Observability:OtlpEndpoint` | all | OTLP gRPC endpoint of the OpenTelemetry Collector (`http://localhost:4317` in development). Empty = logs to the console only. See [2d](#2d-centralized-logging-tracing-and-metrics). |
+| `Serilog:MinimumLevel` | all | Log levels (`appsettings.json`). |
 | `RateLimiting` (`Enabled`, `GlobalPermitLimit`, `AuthPermitLimit`, ...) | all | Optional; defaults are on. |
 
 The services don't create or migrate their databases. The schema is managed by Liquibase (see [3. Database schema](#3-database-schema-liquibase)),
@@ -166,6 +168,23 @@ npm start   # http://localhost:4200
 The dev server proxies to the services' HTTP ports (5101/5102/5103). **Account → Seed demo data** creates a manufacturer
 and an agency with sample data. The header switches between logged-in accounts, and a side panel logs every request and
 response. See [src/Frontend/README.md](src/Frontend/README.md).
+
+### 2d. Centralized logging, tracing and metrics
+
+Every API logs with **Serilog** (console + OpenTelemetry sink) and emits **OpenTelemetry** traces (ASP.NET Core,
+HttpClient, SQL) and metrics (ASP.NET Core, HttpClient, .NET runtime), set up once in `Shared.Web`
+(`ObservabilityExtensions.cs`). Everything is exported over OTLP to a separate monitoring stack in `src/Observability`:
+OpenTelemetry Collector → Elastic APM Server → Elasticsearch, viewed in Kibana.
+
+```bash
+cd src/Observability
+cp .env.example .env      # set the passwords
+docker compose up -d      # Kibana: http://localhost:5601 (user elastic)
+```
+
+The APIs send to `localhost:4317` under `dotnet run` and to `host.docker.internal:4317` from the API compose stack, and keep
+working when the monitoring stack is down. The design and how to query logs, traces and metrics in Kibana are in
+[src/Observability/README.md](src/Observability/README.md).
 
 ### 3. Database schema (Liquibase)
 
@@ -241,7 +260,7 @@ Search the solution for `// TODO` to find planned work:
 | `Agency.Application/Commands/ImportVehiclesCommand.cs` | **Outbox / compensation** when the manufacturer accepted a buy request but saving the import locally fails. |
 | Agency sharding | **Rebalance** data when shards are added or removed. |
 | Repositories (catalog, inventory) | Extend name/VIN search to **full-text search**. |
-| `*.Api/Program.cs` | Configure **logging** (e.g. Serilog, OpenTelemetry) and export to external systems. |
+| ~~`*.Api/Program.cs`~~ | ~~Configure **logging** (e.g. Serilog, OpenTelemetry) and export to external systems.~~ **Done:** Serilog + OpenTelemetry → Collector → Elastic APM → Elasticsearch/Kibana, see [src/Observability/README.md](src/Observability/README.md). |
 
 ---
 
@@ -251,10 +270,9 @@ To keep the project portable and quick to run, the following are **not** impleme
 
 - **Message broker** (e.g. RabbitMQ, Kafka) – services call each other synchronously over HTTP for now.
 - **API gateway / service discovery** – clients call each service directly.
-- **External logging/query stack** (e.g. Elasticsearch).
 - **Full-text search**.
 
-The services need only SQL Server and the API hosts.
+The services need only SQL Server and the API hosts (the monitoring stack in `src/Observability` is optional).
 
 ---
 
@@ -266,13 +284,14 @@ SupaDupaBase/
 │   ├── Shared/
 │   │   ├── Shared.Application/     # CQRS interfaces, Messages, decorators, Result, ApiResponse, ICurrentUser
 │   │   ├── Shared.Infrastructure/  # AuditableDbContext, EF repository base, consistent-hash sharding
-│   │   └── Shared.Web/             # Hosting defaults: JWT, CORS, rate limiting, Swagger, middleware
+│   │   └── Shared.Web/             # Hosting defaults: logging/telemetry, JWT, CORS, rate limiting, Swagger, middleware
 │   ├── Services/
 │   │   ├── Identity/      Identity.Api | .Application | .Domain | .Infrastructure
 │   │   ├── Manufacturer/  Manufacturer.Api | .Application | .Domain | .Infrastructure
 │   │   └── Agency/        Agency.Api | .Application | .Domain | .Infrastructure
 │   ├── Database/          # Liquibase changelogs + one settings file per database
-│   └── Frontend/          # Angular test UI for the three APIs
+│   ├── Frontend/          # Angular test UI for the three APIs
+│   └── Observability/     # Monitoring stack (own compose): OTel Collector, APM Server, Elasticsearch, Kibana
 ├── tests/
 │   ├── Shared.Tests/
 │   ├── Manufacturer.Application.Tests/

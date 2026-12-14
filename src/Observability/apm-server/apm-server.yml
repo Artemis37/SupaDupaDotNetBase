@@ -1,0 +1,13 @@
+# Standalone APM Server. Receives OTLP (gRPC and HTTP) from the collector on 8200 and writes to Elasticsearch.
+apm-server:
+  host: "0.0.0.0:8200"
+  auth:
+    # The collector sends "Authorization: Bearer <token>".
+    secret_token: "${APM_SECRET_TOKEN}"
+
+output.elasticsearch:
+  hosts: ["http://elasticsearch:9200"]
+  username: "apm_writer"
+  password: "${APM_WRITER_PASSWORD}"
+
+logging.level: info
