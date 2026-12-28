@@ -10,6 +10,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddIdentityApplication(this IServiceCollection services)
     {
         services.AddOptions<JwtSettings>().BindConfiguration(JwtSettings.SectionName);
+        services.AddOptions<AdminOptions>().BindConfiguration(AdminOptions.SectionName);
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
 
         services.AddMessaging(typeof(ServiceCollectionExtensions).Assembly);

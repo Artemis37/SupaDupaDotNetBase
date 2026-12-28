@@ -11,20 +11,22 @@ using MfrVehicleType = Manufacturer.Domain.Enums.VehicleType;
 namespace IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Runs the Identity, Manufacturer and Agency services in memory, each with its own SQLite in-memory
+/// Runs every service in memory, each with its own SQLite in-memory
 /// database(s) (two shards for Agency). Agency's Manufacturer HTTP client talks to the in-memory
 /// Manufacturer service; <see cref="ManufacturerOutage"/> simulates it being down.
 /// </summary>
 public sealed class TestPlatform : IAsyncDisposable
 {
     public const string Password = "Str0ng!Passw0rd";
+    public const string AdminUsername = "admin";
     public static readonly string[] AgencyShardNames = { "agency-shard-1", "agency-shard-2" };
 
     private static long _vinCounter = Random.Shared.NextInt64(10_000_000_000, 90_000_000_000);
 
     private readonly List<SqliteConnection> _keepAliveConnections = new();
 
-    public TestPlatform()
+    /// <param name="syncInterval">Pause between scheduled syncs. The default keeps the job quiet during a test.</param>
+    public TestPlatform(string syncInterval = "01:00:00")
     {
         var common = new Dictionary<string, string>
         {
@@ -38,7 +40,9 @@ public sealed class TestPlatform : IAsyncDisposable
 
         IdentityApi = new ServiceFactory<Identity.Api.Controllers.AuthController>(With(common, new()
         {
-            ["ConnectionStrings:Identity"] = CreateDatabase("identity")
+            ["ConnectionStrings:Identity"] = CreateDatabase("identity"),
+            ["Admin:Username"] = AdminUsername,
+            ["Admin:Password"] = Password
         }), TestSchema.CreateIdentityAsync);
 
         ManufacturerApi = new ServiceFactory<Manufacturer.Api.Controllers.CatalogController>(With(common, new()
@@ -64,16 +68,59 @@ public sealed class TestPlatform : IAsyncDisposable
                 .ConfigurePrimaryHttpMessageHandler(() =>
                     new OutageSimulatingHandler(ManufacturerOutage, ManufacturerApi.Server.CreateHandler()));
         });
+
+        PaymentApi = new ServiceFactory<Payment.Api.Controllers.PaymentsController>(With(common, new()
+        {
+            ["ConnectionStrings:Payment"] = CreateDatabase("payment"),
+            ["Payment:SlowSeconds"] = "1",
+            ["Payment:HangSeconds"] = "4"
+        }), TestSchema.CreatePaymentAsync);
+
+        SalesApi = new ServiceFactory<Sales.Api.Controllers.OrdersController>(With(common, new()
+        {
+            ["ConnectionStrings:Sales"] = CreateDatabase("sales"),
+            ["Services:Agency:BaseUrl"] = "http://agency.test",
+            ["Services:Payment:BaseUrl"] = "http://payment.test",
+            ["Services:Payment:TimeoutSeconds"] = "2"
+        }), TestSchema.CreateSalesAsync, services =>
+        {
+            services.AddHttpClient<Sales.Api.Services.AgencyClient>()
+                .ConfigurePrimaryHttpMessageHandler(() => AgencyApi.Server.CreateHandler());
+            services.AddHttpClient<Sales.Api.Services.PaymentClient>()
+                .ConfigurePrimaryHttpMessageHandler(() => PaymentApi.Server.CreateHandler());
+        });
+
+        SyncApi = new ServiceFactory<Sync.Api.Controllers.SyncController>(With(common, new()
+        {
+            ["ConnectionStrings:Sync"] = CreateDatabase("sync"),
+            ["Services:Manufacturer:BaseUrl"] = "http://manufacturer.test",
+            ["Sync:Interval"] = syncInterval,
+            ["Sync:BatchSize"] = "2"
+        }), TestSchema.CreateSyncAsync, services =>
+        {
+            services.AddHttpClient<Sync.Api.Services.ManufacturerClient>()
+                .ConfigurePrimaryHttpMessageHandler(() =>
+                    new OutageSimulatingHandler(ManufacturerOutage, ManufacturerApi.Server.CreateHandler()));
+        });
     }
 
     public ServiceFactory<Identity.Api.Controllers.AuthController> IdentityApi { get; }
     public ServiceFactory<Manufacturer.Api.Controllers.CatalogController> ManufacturerApi { get; }
     public ServiceFactory<Agency.Api.Controllers.ImportsController> AgencyApi { get; }
+    public ServiceFactory<Sync.Api.Controllers.SyncController> SyncApi { get; }
+    public ServiceFactory<Payment.Api.Controllers.PaymentsController> PaymentApi { get; }
+    public ServiceFactory<Sales.Api.Controllers.OrdersController> SalesApi { get; }
     public ManufacturerOutage ManufacturerOutage { get; } = new();
 
     public ApiClient Identity(string? token = null) => new(IdentityApi.CreateClient(), token);
     public ApiClient Manufacturer(string? token = null) => new(ManufacturerApi.CreateClient(), token);
     public ApiClient Agency(string? token = null) => new(AgencyApi.CreateClient(), token);
+
+    public ApiClient SyncService(string? token = null) => new(SyncApi.CreateClient(), token);
+
+    public ApiClient Payments(string? token = null) => new(PaymentApi.CreateClient(), token);
+
+    public ApiClient Sales(string? token = null) => new(SalesApi.CreateClient(), token);
 
     public static string UniqueName(string prefix) => $"{prefix}-{Guid.NewGuid():N}"[..Math.Min(prefix.Length + 17, 50)];
 
@@ -97,6 +144,14 @@ public sealed class TestPlatform : IAsyncDisposable
         Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK), login.Message);
 
         return new TestAccount(username, login.Data.Token, register.Data.TenantId, register.Data.AccountId);
+    }
+
+    public async Task<string> LoginAsAdminAsync()
+    {
+        var login = await Identity().PostAsync<IdentityDtos.LoginResponse>("api/auth/login", new { username = AdminUsername, password = Password });
+        Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK), login.Message);
+
+        return login.Data.Token;
     }
 
     /// <summary>Registers a manufacturer account and creates its profile.</summary>
@@ -158,6 +213,9 @@ public sealed class TestPlatform : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        await SalesApi.DisposeAsync();
+        await PaymentApi.DisposeAsync();
+        await SyncApi.DisposeAsync();
         await AgencyApi.DisposeAsync();
         await ManufacturerApi.DisposeAsync();
         await IdentityApi.DisposeAsync();

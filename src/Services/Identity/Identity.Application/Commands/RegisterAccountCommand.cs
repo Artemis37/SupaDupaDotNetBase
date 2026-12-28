@@ -26,7 +26,7 @@ public class RegisterAccountCommand : ICommand<RegisterResponse>
     [Compare(nameof(Password), ErrorMessage = "Password and confirmation password do not match")]
     public string ConfirmPassword { get; set; } = string.Empty;
 
-    [EnumDataType(typeof(AccountRole), ErrorMessage = "Role must be Manufacturer or Agency")]
+    [AllowedValues(AccountRole.Manufacturer, AccountRole.Agency, ErrorMessage = "Role must be Manufacturer or Agency")]
     public AccountRole Role { get; set; }
 }
 

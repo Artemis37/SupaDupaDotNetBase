@@ -53,6 +53,32 @@ public class IdentityTests
     }
 
     [Test]
+    public async Task Configured_admin_can_log_in()
+    {
+        var login = await _platform.Identity().PostAsync<LoginResponse>("api/auth/login", new { username = TestPlatform.AdminUsername, password = TestPlatform.Password });
+
+        Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK), login.Message);
+        Assert.That(login.Data.Role.ToString(), Is.EqualTo("Admin"));
+
+        var wrongPassword = await _platform.Identity().PostAsync<LoginResponse>("api/auth/login", new { username = TestPlatform.AdminUsername, password = "Wrong!Passw0rd" });
+        Assert.That(wrongPassword.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task Nobody_can_register_as_admin()
+    {
+        var register = await _platform.Identity().PostAsync<RegisterResponse>("api/auth/register", new
+        {
+            username = TestPlatform.UniqueName("sneaky"),
+            password = TestPlatform.Password,
+            confirmPassword = TestPlatform.Password,
+            role = "Admin"
+        });
+
+        Assert.That(register.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    [Test]
     public async Task Register_rejects_a_taken_username()
     {
         var account = await _platform.RegisterAsync(AccountRole.Manufacturer);

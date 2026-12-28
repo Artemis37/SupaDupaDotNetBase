@@ -3,8 +3,11 @@ using Identity.Infrastructure.Data;
 using Manufacturer.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Payment.Api.Data;
+using Sales.Api.Data;
 using Shared.Application.Security;
 using Shared.Infrastructure.Sharding;
+using Sync.Api.Data;
 
 namespace IntegrationTests.Infrastructure;
 
@@ -17,6 +20,12 @@ public static class TestSchema
     public static Task CreateIdentityAsync(IServiceProvider services) => CreateAsync<AccountDbContext>(services);
 
     public static Task CreateManufacturerAsync(IServiceProvider services) => CreateAsync<ManufacturerDbContext>(services);
+
+    public static Task CreateSyncAsync(IServiceProvider services) => CreateAsync<SyncDbContext>(services);
+
+    public static Task CreatePaymentAsync(IServiceProvider services) => CreateAsync<PaymentDbContext>(services);
+
+    public static Task CreateSalesAsync(IServiceProvider services) => CreateAsync<SalesDbContext>(services);
 
     /// <summary>Every configured shard gets the same schema.</summary>
     public static async Task CreateAgencyShardsAsync(IServiceProvider services)

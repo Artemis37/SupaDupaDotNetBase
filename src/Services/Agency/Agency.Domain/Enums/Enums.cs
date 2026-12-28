@@ -10,7 +10,10 @@ namespace Agency.Domain.Enums
     public enum ImportedVehicleStatus
     {
         InStock = 0,
-        Sold = 1
+        Sold = 1,
+
+        /// <summary>Held for an order of the Sales service.</summary>
+        Reserved = 2
     }
 
     public enum TransactionType

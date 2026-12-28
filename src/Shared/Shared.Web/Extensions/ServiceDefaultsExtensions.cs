@@ -71,6 +71,7 @@ public static class ServiceDefaultsExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
         services.AddTransient<ForwardAuthorizationHandler>();
+        services.AddTransient<ServiceTokenHandler>();
 
         services.AddJwtAuthentication();
         services.AddCorsFromConfiguration();

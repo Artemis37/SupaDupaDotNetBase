@@ -36,6 +36,9 @@ namespace Manufacturer.Domain.Repositories
         Task<(List<Vehicle> Vehicles, int TotalCount)> GetPagedAsync(
             Guid manufacturerId, int? variantId, VehicleStatus? status, string? searchText, int pageNumber, int pageSize);
 
+        /// <summary>The next vehicles of every manufacturer after <paramref name="afterId"/>, by id, with details loaded.</summary>
+        Task<List<Vehicle>> GetAfterAsync(int afterId, int take);
+
         /// <summary>Tracked vehicles with variant, model and manufacturer loaded.</summary>
         Task<List<Vehicle>> GetByIdsWithDetailsAsync(IReadOnlyCollection<int> ids);
 

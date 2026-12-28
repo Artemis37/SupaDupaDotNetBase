@@ -1,7 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using Identity.Application.Dtos;
 using Identity.Application.Services;
+using Identity.Domain.Enums;
+using Identity.Domain.Models;
 using Identity.Domain.Repositories;
+using Microsoft.Extensions.Options;
 using Shared.Application.Decorators;
 using Shared.Application.Interfaces;
 using ValidationAttribute = Shared.Application.Decorators.ValidationAttribute;
@@ -26,15 +29,22 @@ public class LoginQueryHandler : IQueryHandler<LoginQuery, LoginResponse?>
 {
     private readonly IAccountRepository _accountRepository;
     private readonly IJwtTokenGenerator _tokenGenerator;
+    private readonly AdminOptions _admin;
 
-    public LoginQueryHandler(IAccountRepository accountRepository, IJwtTokenGenerator tokenGenerator)
+    public LoginQueryHandler(IAccountRepository accountRepository, IJwtTokenGenerator tokenGenerator, IOptions<AdminOptions> admin)
     {
         _accountRepository = accountRepository;
         _tokenGenerator = tokenGenerator;
+        _admin = admin.Value;
     }
 
     public async Task<LoginResponse?> Handle(LoginQuery query)
     {
+        if (_admin.Matches(query.Username.Trim(), query.Password))
+        {
+            return CreateResponse(new Account { Username = _admin.Username, Role = AccountRole.Admin });
+        }
+
         var account = await _accountRepository.GetByUsernameAsync(query.Username.Trim().ToLowerInvariant());
         if (account == null)
         {
@@ -46,6 +56,11 @@ public class LoginQueryHandler : IQueryHandler<LoginQuery, LoginResponse?>
             return null;
         }
 
+        return CreateResponse(account);
+    }
+
+    private LoginResponse CreateResponse(Account account)
+    {
         var (token, expiresAt) = _tokenGenerator.Generate(account);
 
         return new LoginResponse

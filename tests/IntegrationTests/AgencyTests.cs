@@ -263,4 +263,27 @@ public class AgencyTests
         Assert.That(sale.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(sale.Message, Is.EqualTo("Vehicle not found in inventory"));
     }
+
+    [Test]
+    public async Task Reserved_vehicle_can_only_be_sold_for_the_order_that_reserved_it()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync();
+        var stock = await _platform.AddStockAsync(manufacturer, vehicleCount: 1);
+        var agency = await _platform.CreateAgencyAsync();
+        var client = _platform.Agency(agency.Token);
+        var import = await client.PostAsync<ImportResultDto>("api/imports", new { variantId = stock.VariantId, quantity = 1 });
+        var id = import.Data.Vehicles.Single().Id;
+        var customerId = (await client.PostAsync<int>("api/customers", new { fullName = "Jane Doe" })).Data;
+
+        var reserve = await client.PostAsync<object>($"api/inventory/{id}/reserve", new { orderId = 7 });
+        Assert.That(reserve.StatusCode, Is.EqualTo(HttpStatusCode.OK), reserve.Message);
+
+        var secondReserve = await client.PostAsync<object>($"api/inventory/{id}/reserve", new { orderId = 8 });
+        Assert.That(secondReserve.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        var directSale = await client.PostAsync<object>($"api/inventory/{id}/sell", new { customerId, salePrice = 100m });
+        Assert.That(directSale.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+
+        var sale = await client.PostAsync<object>($"api/inventory/{id}/sell", new { customerId, salePrice = 100m, orderId = 7 });
+        Assert.That(sale.StatusCode, Is.EqualTo(HttpStatusCode.OK), sale.Message);
+    }
 }

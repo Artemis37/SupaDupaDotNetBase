@@ -25,6 +25,15 @@
     <Project Path="src/Services/Manufacturer/Manufacturer.Domain/Manufacturer.Domain.csproj" />
     <Project Path="src/Services/Manufacturer/Manufacturer.Infrastructure/Manufacturer.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Services/Sync/">
+    <Project Path="src/Services/Sync/Sync.Api/Sync.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Sales/">
+    <Project Path="src/Services/Sales/Sales.Api/Sales.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Payment/">
+    <Project Path="src/Services/Payment/Payment.Api/Payment.Api.csproj" />
+  </Folder>
   <Folder Name="/src/Shared/">
     <Project Path="src/Shared/Shared.Application/Shared.Application.csproj" />
     <Project Path="src/Shared/Shared.Infrastructure/Shared.Infrastructure.csproj" />

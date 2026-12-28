@@ -21,6 +21,9 @@ namespace Agency.Domain.Models
         public DateTime? SoldAt { get; set; }
         public int? CustomerId { get; set; }
 
+        /// <summary>Id of the order in the Sales service that reserved the vehicle.</summary>
+        public int? ReservedByOrderId { get; set; }
+
         /// <summary>Optimistic concurrency token so a vehicle cannot be sold twice concurrently.</summary>
         public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
 

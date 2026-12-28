@@ -166,6 +166,16 @@ namespace Manufacturer.Infrastructure.Repositories
             return (vehicles, totalCount);
         }
 
+        public Task<List<Vehicle>> GetAfterAsync(int afterId, int take)
+        {
+            return WithDetails()
+                .AsNoTracking()
+                .Where(v => v.Id > afterId)
+                .OrderBy(v => v.Id)
+                .Take(take)
+                .ToListAsync();
+        }
+
         public Task<List<Vehicle>> GetByIdsWithDetailsAsync(IReadOnlyCollection<int> ids)
         {
             return WithDetails()

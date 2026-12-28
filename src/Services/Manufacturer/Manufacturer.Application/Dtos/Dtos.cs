@@ -44,6 +44,21 @@ namespace Manufacturer.Application.Dtos
         public DateTime? CreatedAt { get; set; }
     }
 
+    /// <summary>One vehicle as copied by the Sync service.</summary>
+    public class VehicleFeedItemDto
+    {
+        public int Id { get; set; }
+        public Guid ManufacturerId { get; set; }
+        public string ManufacturerName { get; set; } = string.Empty;
+        public string ModelName { get; set; } = string.Empty;
+        public int VariantId { get; set; }
+        public string VariantName { get; set; } = string.Empty;
+        public decimal Price { get; set; }
+        public string Vin { get; set; } = string.Empty;
+        public string Color { get; set; } = string.Empty;
+        public VehicleStatus Status { get; set; }
+    }
+
     public class CatalogItemDto
     {
         public Guid ManufacturerId { get; set; }

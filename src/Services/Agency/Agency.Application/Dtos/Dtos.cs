@@ -64,11 +64,20 @@ namespace Agency.Application.Dtos
         public string? CustomerName { get; set; }
     }
 
+    public class ReserveVehicleRequest
+    {
+        /// <summary>Id of the order in the Sales service.</summary>
+        public int OrderId { get; set; }
+    }
+
     public class SellVehicleRequest
     {
         public int CustomerId { get; set; }
 
         [Range(typeof(decimal), "0.01", "1000000000", ErrorMessage = "SalePrice must be greater than 0")]
         public decimal SalePrice { get; set; }
+
+        /// <summary>The order that reserved the vehicle. Leave out to sell a vehicle that is in stock.</summary>
+        public int? OrderId { get; set; }
     }
 }

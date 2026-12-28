@@ -18,6 +18,9 @@
     <ProjectReference Include="..\..\src\Services\Identity\Identity.Api\Identity.Api.csproj" />
     <ProjectReference Include="..\..\src\Services\Manufacturer\Manufacturer.Api\Manufacturer.Api.csproj" />
     <ProjectReference Include="..\..\src\Services\Agency\Agency.Api\Agency.Api.csproj" />
+    <ProjectReference Include="..\..\src\Services\Sync\Sync.Api\Sync.Api.csproj" />
+    <ProjectReference Include="..\..\src\Services\Payment\Payment.Api\Payment.Api.csproj" />
+    <ProjectReference Include="..\..\src\Services\Sales\Sales.Api\Sales.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -71,7 +71,7 @@ namespace Agency.Application.Commands
         }
     }
 
-    /// <summary>Sells an in-stock imported vehicle to a customer and records the sale transaction.</summary>
+    /// <summary>Sells an imported vehicle (in stock, or reserved by the given order) to a customer and records the sale transaction.</summary>
     public class SellVehicleCommand : ICommand
     {
         public int ImportedVehicleId { get; set; }
@@ -80,6 +80,8 @@ namespace Agency.Application.Commands
 
         [Range(typeof(decimal), "0.01", "1000000000", ErrorMessage = "SalePrice must be greater than 0")]
         public decimal SalePrice { get; set; }
+
+        public int? OrderId { get; set; }
     }
 
     [Logging]
@@ -113,6 +115,11 @@ namespace Agency.Application.Commands
             if (importedVehicle.Status == ImportedVehicleStatus.Sold)
             {
                 return Result.Fail("Vehicle is already sold");
+            }
+
+            if (importedVehicle.Status == ImportedVehicleStatus.Reserved && importedVehicle.ReservedByOrderId != command.OrderId)
+            {
+                return Result.Fail("Vehicle is reserved for another order");
             }
 
             var customer = await _customerRepository.GetByIdAsync(command.CustomerId);
