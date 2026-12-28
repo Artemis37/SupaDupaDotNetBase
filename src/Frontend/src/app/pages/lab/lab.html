@@ -1,6 +1,7 @@
 <h1>Lab</h1>
 <p class="tabs">
   <button type="button" class="btn-small" [class.btn-secondary]="tab() !== 'admin'" (click)="tab.set('admin')">Admin controls</button>
+  <button type="button" class="btn-small" [class.btn-secondary]="tab() !== 'load'" (click)="tab.set('load')">Load tests</button>
   <button type="button" class="btn-small" [class.btn-secondary]="tab() !== 'sales'" (click)="tab.set('sales')">Sale across services</button>
 </p>
 
@@ -76,6 +77,10 @@
         <app-status [action]="modeAction" />
       </section>
     </div>
+  </app-role-guard>
+} @else if (tab() === 'load') {
+  <app-role-guard role="Admin">
+    <app-load-tests />
   </app-role-guard>
 } @else {
   <app-role-guard role="Agency">

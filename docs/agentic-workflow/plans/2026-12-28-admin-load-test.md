@@ -2980,7 +2980,7 @@ Screen: **Load tests**, the third tab of the Lab page (tech-design, section "UI 
 
 The Angular app has no unit tests, so this task is checked by building it and by looking at it.
 
-- [ ] **Step 1: Add the address, the types and the calls**
+- [x] **Step 1: Add the address, the types and the calls**
 
 Modify `src/Frontend/proxy.conf.json`:
 
@@ -3140,7 +3140,7 @@ Modify `src/Frontend/src/app/pages/account/account.html`:
      <button type="button" class="btn-secondary" (click)="resetUrls()">Reset</button>
 ```
 
-- [ ] **Step 2: Add the tab**
+- [x] **Step 2: Add the tab**
 
 Create `src/Frontend/src/app/pages/lab/load-tests.ts`:
 
@@ -3466,7 +3466,7 @@ Modify `src/Frontend/src/app/pages/lab/lab.html`:
    <app-role-guard role="Agency">
 ```
 
-- [ ] **Step 3: Build**
+- [x] **Step 3: Build**
 
 ```bash
 (cd src/Frontend && npm run build)
@@ -3474,7 +3474,7 @@ Modify `src/Frontend/src/app/pages/lab/lab.html`:
 
 Expected: `Application bundle generation complete`, no errors.
 
-- [ ] **Step 4: Real check in the browser**
+- [x] **Step 4: Real check in the browser**
 
 Restart the dev server (`npm start` in `src/Frontend`), because `proxy.conf.json` changed. Log in as the admin and open **Lab → Load tests**.
 
@@ -3489,7 +3489,7 @@ Restart the dev server (`npm start` in `src/Frontend`), because `proxy.conf.json
 
 Turn the mode off again.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add src/Frontend/proxy.conf.json src/Frontend/src

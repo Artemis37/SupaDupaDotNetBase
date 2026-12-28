@@ -7,20 +7,21 @@ import { SessionService } from '../../core/session.service';
 import { Action } from '../../shared/action';
 import { RoleGuardComponent } from '../../shared/role-guard';
 import { StatusComponent } from '../../shared/status';
+import { LoadTestsComponent } from './load-tests';
 
 const POLL_MS = 3000;
 
 /** Admin controls for the sync, mock data and fake payments, and (as an agency) sales that cross three services. */
 @Component({
   selector: 'app-lab-page',
-  imports: [FormsModule, DatePipe, CurrencyPipe, StatusComponent, RoleGuardComponent],
+  imports: [FormsModule, DatePipe, CurrencyPipe, StatusComponent, RoleGuardComponent, LoadTestsComponent],
   templateUrl: './lab.html',
 })
 export class LabPage {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
 
-  protected readonly tab = signal<'admin' | 'sales'>('admin');
+  protected readonly tab = signal<'admin' | 'load' | 'sales'>('admin');
 
   // Sync
   protected readonly sync = signal<SyncStatusDto | null>(null);
@@ -61,7 +62,7 @@ export class LabPage {
       const role = this.session.active()?.role;
       untracked(() => {
         if (role === 'Admin') {
-          this.tab.set('admin');
+          if (this.tab() === 'sales') this.tab.set('admin');
           void this.loadSync();
           void this.loadPaymentMode();
         } else if (role === 'Agency') {

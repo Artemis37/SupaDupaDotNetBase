@@ -1,6 +1,6 @@
 // Shapes of the SupaDupa APIs. Enums are serialized as strings (JsonStringEnumConverter).
 
-export type ServiceName = 'identity' | 'manufacturer' | 'agency' | 'sync' | 'sales' | 'payment';
+export type ServiceName = 'identity' | 'manufacturer' | 'agency' | 'sync' | 'sales' | 'payment' | 'loadtest';
 
 export type AccountRole = 'Manufacturer' | 'Agency' | 'Admin';
 export type VehicleType = 'Motorcycle' | 'Car';
@@ -210,6 +210,52 @@ export interface SyncStatusDto {
   nextRunAt: string | null;
   vehicleCount: number;
   recentRuns: SyncRunDto[];
+}
+
+// ---- Load tests ----
+export type LoadTestModeState = 'Off' | 'Changing' | 'On' | 'Incomplete';
+export type LoadTestStatus = 'Preparing' | 'Running' | 'Completed' | 'Stopped' | 'Failed';
+
+/** null means no limit. */
+export interface HardwareLimitDto {
+  name: string;
+  cpus: number | null;
+  memoryMb: number | null;
+}
+
+export interface LoadTestModeDto {
+  state: LoadTestModeState;
+  problem: string | null;
+  maxCpus: number;
+  maxMemoryMb: number;
+  limits: HardwareLimitDto[];
+}
+
+export interface LoadTestDto {
+  id: number;
+  status: LoadTestStatus;
+  reason: string | null;
+  stopRequested: boolean;
+  targetRate: number;
+  durationMinutes: number;
+  limits: HardwareLimitDto[];
+  startedAt: string;
+  endedAt: string | null;
+  elapsedSeconds: number;
+  sent: number;
+  failed: number;
+  dropped: number;
+  reachedRate: number;
+  /** p95Ms and p99Ms are null when no request of this kind succeeded. */
+  responseTimes: { kind: string; p95Ms: number | null; p99Ms: number | null }[];
+  syncRan: 'Yes' | 'No' | 'Unknown';
+  isActive: boolean;
+}
+
+export interface LoadTestOverviewDto {
+  mode: LoadTestModeDto;
+  /** Newest first, the running one included. */
+  tests: LoadTestDto[];
 }
 
 // ---- Sales ----

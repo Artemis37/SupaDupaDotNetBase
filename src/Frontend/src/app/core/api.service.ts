@@ -12,7 +12,10 @@ import {
   ImportedVehicleStatus,
   ImportResultDto,
   ImportVehiclesRequest,
+  HardwareLimitDto,
   InventoryItemDto,
+  LoadTestDto,
+  LoadTestOverviewDto,
   LoginRequest,
   LoginResponse,
   ManufacturerDto,
@@ -196,6 +199,28 @@ export class ApiService {
 
   setPaymentMode(mode: PaymentMode) {
     return this.send<PaymentMode>('PUT', 'payment', '/api/payment-mode', { mode });
+  }
+
+  // ---------- Admin: load tests ----------
+  /** Polled by the Lab page, so it stays out of the request log. */
+  getLoadTests() {
+    return this.send<LoadTestOverviewDto>('GET', 'loadtest', '/api/load-tests', undefined, undefined, new HttpContext().set(SKIP_REQUEST_LOG, true));
+  }
+
+  setLoadTestMode(enabled: boolean) {
+    return this.send<unknown>('PUT', 'loadtest', '/api/load-test-mode', { enabled });
+  }
+
+  setHardwareLimits(limits: HardwareLimitDto[]) {
+    return this.send<unknown>('PUT', 'loadtest', '/api/load-test-mode/limits', { limits });
+  }
+
+  startLoadTest(body: { targetRate: number; durationMinutes: number }) {
+    return this.send<LoadTestDto>('POST', 'loadtest', '/api/load-tests', body);
+  }
+
+  stopLoadTest(id: number) {
+    return this.send<LoadTestDto>('POST', 'loadtest', `/api/load-tests/${id}/stop`, {});
   }
 
   // ---------- Sales & Payment ----------
