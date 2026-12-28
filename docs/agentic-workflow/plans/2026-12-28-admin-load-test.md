@@ -194,7 +194,7 @@ git commit -m "Add the k6 script for load tests from the Lab page" -m "Co-Author
 
 **Owns:** `@BR-admin-load-test-001`, `@BR-admin-load-test-002`, `@BR-admin-load-test-003`, `@BR-admin-load-test-004`, `@BR-admin-load-test-005`, `@BR-admin-load-test-006`, `@BR-admin-load-test-007`, `@BR-admin-load-test-008`, `@BR-admin-load-test-009`, `@BR-admin-load-test-010` | `@ADR-admin-load-test-002`, `@ADR-admin-load-test-003`, `@ADR-admin-load-test-006`, `@ADR-admin-load-test-007`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Create `tests/IntegrationTests/LoadTestModeTests.cs`:
 
@@ -594,7 +594,7 @@ Modify `tests/IntegrationTests/IntegrationTests.csproj`:
  
 ```
 
-- [ ] **Step 2: Run them and see them fail**
+- [x] **Step 2: Run them and see them fail**
 
 ```bash
 dotnet test tests/IntegrationTests --filter "FullyQualifiedName~LoadTest"
@@ -602,7 +602,7 @@ dotnet test tests/IntegrationTests --filter "FullyQualifiedName~LoadTest"
 
 Expected: FAIL to build, `LoadTest.Api` doesn't exist.
 
-- [ ] **Step 3: Create the project and its data types**
+- [x] **Step 3: Create the project and its data types**
 
 Create `src/Services/LoadTest/LoadTest.Api/LoadTest.Api.csproj`:
 
@@ -881,7 +881,7 @@ Modify `SupaDupaDotNetBase.slnx`:
      <Project Path="src/Services/Manufacturer/Manufacturer.Api/Manufacturer.Api.csproj" />
 ```
 
-- [ ] **Step 4: Read and switch the stacks through Docker**
+- [x] **Step 4: Read and switch the stacks through Docker**
 
 Create `src/Services/LoadTest/LoadTest.Api/Services/ApiProbe.cs`:
 
@@ -1099,7 +1099,7 @@ public sealed class ComposeStacks : IStacks
 }
 ```
 
-- [ ] **Step 5: Add the rules and the endpoints**
+- [x] **Step 5: Add the rules and the endpoints**
 
 Create `src/Services/LoadTest/LoadTest.Api/Services/ModeSwitch.cs`:
 
@@ -1396,7 +1396,7 @@ app.UseServiceDefaults(ServiceTitle);
 app.Run();
 ```
 
-- [ ] **Step 6: Run the tests and see them pass**
+- [x] **Step 6: Run the tests and see them pass**
 
 ```bash
 dotnet test tests/IntegrationTests --filter "FullyQualifiedName~LoadTest"
@@ -1404,7 +1404,7 @@ dotnet test tests/IntegrationTests --filter "FullyQualifiedName~LoadTest"
 
 Expected: PASS, 16 tests.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add src/Services/LoadTest tests/IntegrationTests SupaDupaDotNetBase.slnx

@@ -1,0 +1,22 @@
+using LoadTest.Api.Services;
+using Shared.Web.Extensions;
+
+const string ServiceTitle = "Load test API";
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.AddServiceDefaults(ServiceTitle);
+builder.Services.AddOptions<LoadTestOptions>().BindConfiguration(LoadTestOptions.SectionName);
+builder.Services.AddSingleton<ControlLock>();
+builder.Services.AddSingleton<LoadTestStore>();
+builder.Services.AddSingleton<DockerCli>();
+builder.Services.AddSingleton<IStacks, ComposeStacks>();
+builder.Services.AddSingleton<ModeSwitch>();
+builder.Services.AddSingleton<ApiProbe>();
+builder.Services.AddHttpClient(ApiProbe.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(3));
+
+var app = builder.Build();
+
+app.UseServiceDefaults(ServiceTitle);
+
+app.Run();

@@ -21,6 +21,7 @@
     <ProjectReference Include="..\..\src\Services\Sync\Sync.Api\Sync.Api.csproj" />
     <ProjectReference Include="..\..\src\Services\Payment\Payment.Api\Payment.Api.csproj" />
     <ProjectReference Include="..\..\src\Services\Sales\Sales.Api\Sales.Api.csproj" />
+    <ProjectReference Include="..\..\src\Services\LoadTest\LoadTest.Api\LoadTest.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>

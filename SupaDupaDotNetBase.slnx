@@ -27,6 +27,9 @@
     <Project Path="src/Services/Identity/Identity.Domain/Identity.Domain.csproj" />
     <Project Path="src/Services/Identity/Identity.Infrastructure/Identity.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Services/LoadTest/">
+    <Project Path="src/Services/LoadTest/LoadTest.Api/LoadTest.Api.csproj" />
+  </Folder>
   <Folder Name="/src/Services/Manufacturer/">
     <Project Path="src/Services/Manufacturer/Manufacturer.Api/Manufacturer.Api.csproj" />
     <Project Path="src/Services/Manufacturer/Manufacturer.Application/Manufacturer.Application.csproj" />

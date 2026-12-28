@@ -24,11 +24,13 @@ public sealed class TestPlatform : IAsyncDisposable
     private static long _vinCounter = Random.Shared.NextInt64(10_000_000_000, 90_000_000_000);
 
     private readonly List<SqliteConnection> _keepAliveConnections = new();
+    private readonly Dictionary<string, string> _common;
+    private readonly string _loadTestData = Path.Combine(Path.GetTempPath(), $"load-tests-{Guid.NewGuid():N}");
 
     /// <param name="syncInterval">Pause between scheduled syncs. The default keeps the job quiet during a test.</param>
     public TestPlatform(string syncInterval = "01:00:00")
     {
-        var common = new Dictionary<string, string>
+        var common = _common = new Dictionary<string, string>
         {
             ["Jwt:SecretKey"] = "IntegrationTestsSigningKey-MustBeAtLeast32Characters!",
             ["Jwt:Issuer"] = "SupaDupaTests",
@@ -102,6 +104,8 @@ public sealed class TestPlatform : IAsyncDisposable
                 .ConfigurePrimaryHttpMessageHandler(() =>
                     new OutageSimulatingHandler(ManufacturerOutage, ManufacturerApi.Server.CreateHandler()));
         });
+
+        LoadTestApi = CreateLoadTestApi();
     }
 
     public ServiceFactory<Identity.Api.Controllers.AuthController> IdentityApi { get; }
@@ -110,7 +114,9 @@ public sealed class TestPlatform : IAsyncDisposable
     public ServiceFactory<Sync.Api.Controllers.SyncController> SyncApi { get; }
     public ServiceFactory<Payment.Api.Controllers.PaymentsController> PaymentApi { get; }
     public ServiceFactory<Sales.Api.Controllers.OrdersController> SalesApi { get; }
+    public ServiceFactory<LoadTest.Api.Controllers.LoadTestsController> LoadTestApi { get; private set; }
     public ManufacturerOutage ManufacturerOutage { get; } = new();
+    public FakeStacks Stacks { get; } = new();
 
     public ApiClient Identity(string? token = null) => new(IdentityApi.CreateClient(), token);
     public ApiClient Manufacturer(string? token = null) => new(ManufacturerApi.CreateClient(), token);
@@ -121,6 +127,37 @@ public sealed class TestPlatform : IAsyncDisposable
     public ApiClient Payments(string? token = null) => new(PaymentApi.CreateClient(), token);
 
     public ApiClient Sales(string? token = null) => new(SalesApi.CreateClient(), token);
+
+    public ApiClient LoadTests(string? token = null) => new(LoadTestApi.CreateClient(), token);
+
+    /// <summary>Stops the LoadTest service and starts it again on the same data.</summary>
+    public async Task RestartLoadTestApiAsync()
+    {
+        await LoadTestApi.DisposeAsync();
+        LoadTestApi = CreateLoadTestApi();
+    }
+
+    private ServiceFactory<LoadTest.Api.Controllers.LoadTestsController> CreateLoadTestApi()
+    {
+        var settings = new Dictionary<string, string>
+        {
+            ["LoadTest:DataPath"] = _loadTestData,
+            ["LoadTest:MonitorInterval"] = "00:00:00.050",
+            ["LoadTest:AnswerWait"] = "00:00:00",
+            ["LoadTest:StopWait"] = "00:00:00.200"
+        };
+        foreach (var api in LoadTest.Api.Services.StackService.Apis)
+        {
+            settings[$"Services:{api.DisplayName}:BaseUrl"] = $"http://{api.Name}.test";
+        }
+
+        return new(With(_common, settings), _ => Task.CompletedTask, services =>
+        {
+            services.AddSingleton<LoadTest.Api.Services.IStacks>(Stacks);
+            services.AddHttpClient(LoadTest.Api.Services.ApiProbe.HttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => new SilentApiHandler(Stacks));
+        });
+    }
 
     public static string UniqueName(string prefix) => $"{prefix}-{Guid.NewGuid():N}"[..Math.Min(prefix.Length + 17, 50)];
 
@@ -213,6 +250,7 @@ public sealed class TestPlatform : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        await LoadTestApi.DisposeAsync();
         await SalesApi.DisposeAsync();
         await PaymentApi.DisposeAsync();
         await SyncApi.DisposeAsync();
@@ -223,6 +261,11 @@ public sealed class TestPlatform : IAsyncDisposable
         foreach (var connection in _keepAliveConnections)
         {
             await connection.DisposeAsync();
+        }
+
+        if (Directory.Exists(_loadTestData))
+        {
+            Directory.Delete(_loadTestData, recursive: true);
         }
     }
 
