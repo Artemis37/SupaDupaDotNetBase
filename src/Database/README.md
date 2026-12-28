@@ -15,15 +15,27 @@ Each database has a settings file here with its server, username, password and c
 | `manufacturer.properties` | `SupaDupaManufacturer` | `manufacturer/changelog.yaml` |
 | `agency-shard1.properties` | `SupaDupaAgencyShard1` | `agency/changelog.yaml` |
 | `agency-shard2.properties` | `SupaDupaAgencyShard2` | `agency/changelog.yaml` |
+| `sync.properties` | `SupaDupaSync` | `sync/changelog.yaml` |
+| `sales.properties` | `SupaDupaSales` | `sales/changelog.yaml` |
+| `payment.properties` | `SupaDupaPayment` | `payment/changelog.yaml` |
 
-They point to `localhost:1433` as `sa` / `Password@1`, like `appsettings.Development.json` and `docker-compose.yml`.
+Identity and Manufacturer are on `localhost:1434` (`sql-manufacturer`), the others on `localhost:1435` (`sql-agency`), as
+`sa` / `Password@1`, like `appsettings.Development.json` and the compose files in `docker/`.
 Edit them for another server. Don't commit real passwords.
 
 ## First time
 
-Create the four empty databases, then apply the schema.
+From the repository root, start the two SQL Server instances, then create the databases and apply the schema. The script
+skips what already exists, so run it again after pulling new changesets. Add `-Stack manufacturer` or `-Stack agency` to set
+up only one of them.
 
-## Apply the schema
+```powershell
+docker compose -f docker/manufacturer/docker-compose.yml up -d sql-manufacturer
+docker compose -f docker/agency/docker-compose.yml up -d sql-agency
+.\src\Database\setup-databases.ps1
+```
+
+## Apply the schema to one database
 
 From this folder (`src/Database`):
 
@@ -32,11 +44,14 @@ liquibase --defaults-file=identity.properties update
 liquibase --defaults-file=manufacturer.properties update
 liquibase --defaults-file=agency-shard1.properties update
 liquibase --defaults-file=agency-shard2.properties update
+liquibase --defaults-file=sync.properties update
+liquibase --defaults-file=sales.properties update
+liquibase --defaults-file=payment.properties update
 ```
 
 ## Test data
 
-`Seeder/` is a console app (`Database.Seeder` in the solution) that wipes the four databases and fills them with
+`Seeder/` is a console app (`Database.Seeder` in the solution) that wipes the Identity, Manufacturer and Agency databases and fills them with
 millions of skewed rows for query performance testing. See `Seeder/README.md`.
 
 ## Other commands

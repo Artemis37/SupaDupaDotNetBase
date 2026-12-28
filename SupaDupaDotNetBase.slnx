@@ -1,7 +1,15 @@
 <Solution>
-  <Project Path="docker-compose.dcproj">
-    <Build />
-  </Project>
+  <Folder Name="/docker/" />
+  <Folder Name="/docker/agency/">
+    <Project Path="docker/agency/docker-compose.dcproj">
+      <Build />
+    </Project>
+  </Folder>
+  <Folder Name="/docker/manufacturer/">
+    <Project Path="docker/manufacturer/docker-compose.dcproj">
+      <Build />
+    </Project>
+  </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Database/">
     <Project Path="src/Database/Seeder/Database.Seeder.csproj" />

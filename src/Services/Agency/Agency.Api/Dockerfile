@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Agency service image. Build from the repository root:
 #   docker build -f src/Services/Agency/Agency.Api/Dockerfile -t supadupa/agency-api .
-# or run the whole stack with: docker compose up --build
+# or run its whole stack with: docker compose -f docker/agency/docker-compose.yml up --build
 
 # This stage is used when running from VS in fast mode (Default for Debug configuration)
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base

@@ -7,7 +7,7 @@
 #   Elasticsearch   http://localhost:9200
 #   OTLP (APIs)     grpc localhost:4317, http localhost:4318
 #
-# Separate from the API stack (root docker-compose.yml): the APIs send to host.docker.internal:4317, so either
+# Separate from the API stacks (docker/): the APIs send to host.docker.internal:4317, so each
 # stack can be started or stopped on its own. See README.md for the design and how to query logs, metrics and traces.
 
 name: supadupa-observability

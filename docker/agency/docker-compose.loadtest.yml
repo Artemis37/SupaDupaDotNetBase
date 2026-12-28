@@ -1,0 +1,63 @@
+# Load-test overrides for the agency stack: caps the CPU and memory of each API and turns off the built-in rate limiting.
+#
+# From this folder (a load test needs both stacks started like this):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.loadtest.yml up -d
+#
+# Back to normal (unlimited, rate limiting on):
+#
+#   docker compose up -d
+#
+# Change the limits with environment variables or a .env file next to this file, e.g. AGENCY_CPUS=2 AGENCY_MEMORY=1G.
+# CPUs can be fractional (0.5 = half a core). .NET reads these limits inside the container, so its thread pool
+# and GC heap (75% of the memory limit by default) size themselves like on a small server.
+#
+# Only the APIs are limited here. SQL Server has its own cap in docker-compose.yml
+# (SQL_CPUS, SQL_MEMORY).
+#
+# Docker Desktop runs everything inside the WSL2 VM, whose total CPU/memory is set in %UserProfile%\.wslconfig.
+
+x-loadtest-env: &loadtest-env
+  # Every k6 request comes from one IP, so the per-IP limits (100 requests/min, 5 logins per 15 min)
+  # would answer most of the test with 429s.
+  RateLimiting__Enabled: "false"
+  # Tokens are fetched once in k6 setup(); keep them valid for long runs.
+  Jwt__ExpirationMinutes: "480"
+
+services:
+  agency:
+    environment:
+      <<: *loadtest-env
+    deploy:
+      resources:
+        limits:
+          cpus: "${AGENCY_CPUS:-1}"
+          memory: ${AGENCY_MEMORY:-512M}
+    # cpuset: "2"
+
+  sync:
+    environment:
+      <<: *loadtest-env
+    deploy:
+      resources:
+        limits:
+          cpus: "${SYNC_CPUS:-0.5}"
+          memory: ${SYNC_MEMORY:-256M}
+
+  sales:
+    environment:
+      <<: *loadtest-env
+    deploy:
+      resources:
+        limits:
+          cpus: "${SALES_CPUS:-0.5}"
+          memory: ${SALES_MEMORY:-256M}
+
+  payment:
+    environment:
+      <<: *loadtest-env
+    deploy:
+      resources:
+        limits:
+          cpus: "${PAYMENT_CPUS:-0.5}"
+          memory: ${PAYMENT_MEMORY:-256M}

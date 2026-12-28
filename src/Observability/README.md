@@ -8,7 +8,7 @@ and you look at everything in **Kibana**. This folder is the monitoring stack, a
 
 ```mermaid
 flowchart LR
-    subgraph APIs["APIs (dotnet run or root docker-compose.yml)"]
+    subgraph APIs["APIs (dotnet run or compose stacks in docker/)"]
         direction TB
         S["Serilog<br/>console + OpenTelemetry sink"]
         O["OpenTelemetry .NET<br/>traces + metrics"]
@@ -70,7 +70,7 @@ Kibana needs about a minute after the first start. If a port is already taken, c
 Then start the APIs as usual:
 
 - **`dotnet run`:** `appsettings.Development.json` points at `http://localhost:4317`.
-- **Root `docker-compose.yml`:** the containers send to `http://host.docker.internal:4317` (override with `OTLP_ENDPOINT`).
+- **`docker/manufacturer` and `docker/agency`:** the containers send to `http://host.docker.internal:4317` (override with `OTLP_ENDPOINT`).
   Both stacks start and stop independently.
 
 ```bash

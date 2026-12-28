@@ -1,7 +1,8 @@
 // Stress test for the Identity, Manufacturer and Agency APIs (k6).
 //
 // 1. Start the APIs with CPU/memory limits and rate limiting off (from the repo root):
-//      docker compose -f docker-compose.yml -f docker-compose.loadtest.yml up -d
+//      docker compose -f docker/manufacturer/docker-compose.yml -f docker/manufacturer/docker-compose.loadtest.yml up -d
+//      docker compose -f docker/agency/docker-compose.yml -f docker/agency/docker-compose.loadtest.yml up -d
 //
 // 2. Run it (from the repo root):
 //      k6 run tests/LoadTests/stress.js
@@ -13,7 +14,7 @@
 // Load profile (ramping virtual users, each stage STAGE long, ~12 min by default):
 //   ramp to 25% of PEAK_VUS -> ramp to 50% -> hold -> ramp to 100% -> hold at peak -> ramp down (recovery)
 // Look for the point where requests/s stops growing while p95/p99 latency keeps climbing: that is the
-// capacity of the APIs under the limits in docker-compose.loadtest.yml.
+// capacity of the APIs under the limits in the docker-compose.loadtest.yml files.
 //
 // Options (-e NAME=value):
 //   PEAK_VUS      peak virtual users                               (default 200)
@@ -156,7 +157,7 @@ function createAccount(role, suffix) {
 function setupPost(url, body, token, what) {
   const res = http.post(url, JSON.stringify(body), { headers: headers(token), tags: { endpoint: 'setup', name: 'setup' } });
   if (res.status === 429) {
-    fail(`${what}: 429 Too Many Requests. Start the APIs with docker-compose.loadtest.yml (it disables rate limiting).`);
+    fail(`${what}: 429 Too Many Requests. Start both stacks with their docker-compose.loadtest.yml (it disables rate limiting).`);
   }
   if (!isOk(res)) {
     fail(`${what} failed: ${res.status} ${res.body}`);

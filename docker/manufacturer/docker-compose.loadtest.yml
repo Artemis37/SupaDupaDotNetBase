@@ -1,4 +1,6 @@
-# Load-test overrides: caps the CPU and memory of each API and turns off the built-in rate limiting.
+# Load-test overrides for the manufacturer stack: caps the CPU and memory of each API and turns off the built-in rate limiting.
+#
+# From this folder (a load test needs both stacks started like this):
 #
 #   docker compose -f docker-compose.yml -f docker-compose.loadtest.yml up -d
 #
@@ -6,12 +8,12 @@
 #
 #   docker compose up -d
 #
-# Change the limits with environment variables or a .env file next to this file, e.g. AGENCY_CPUS=2 AGENCY_MEMORY=1G.
+# Change the limits with environment variables or a .env file next to this file, e.g. MANUFACTURER_CPUS=2 MANUFACTURER_MEMORY=1G.
 # CPUs can be fractional (0.5 = half a core). .NET reads these limits inside the container, so its thread pool
 # and GC heap (75% of the memory limit by default) size themselves like on a small server.
 #
-# Only the APIs are limited here. SQL Server is your own container: limit it separately if you want, e.g.
-#   docker update --cpus 2 --memory 4g sqlserver
+# Only the APIs are limited here. SQL Server has its own cap in docker-compose.yml
+# (SQL_CPUS, SQL_MEMORY).
 #
 # Docker Desktop runs everything inside the WSL2 VM, whose total CPU/memory is set in %UserProfile%\.wslconfig.
 
@@ -43,13 +45,3 @@ services:
           cpus: "${MANUFACTURER_CPUS:-1}"
           memory: ${MANUFACTURER_MEMORY:-512M}
     # cpuset: "1"
-
-  agency:
-    environment:
-      <<: *loadtest-env
-    deploy:
-      resources:
-        limits:
-          cpus: "${AGENCY_CPUS:-1}"
-          memory: ${AGENCY_MEMORY:-512M}
-    # cpuset: "2"

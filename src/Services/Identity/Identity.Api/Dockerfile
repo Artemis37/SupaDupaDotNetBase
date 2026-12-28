@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Identity service image. Build from the repository root:
 #   docker build -f src/Services/Identity/Identity.Api/Dockerfile -t supadupa/identity-api .
-# or run the whole stack with: docker compose up --build
+# or run its whole stack with: docker compose -f docker/manufacturer/docker-compose.yml up --build
 
 # This stage is used when running from VS in fast mode (Default for Debug configuration)
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base

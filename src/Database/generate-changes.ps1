@@ -29,15 +29,14 @@ param(
 
 $Author = 'supadupa'
 
-# Your dev SQL Server (the databases you changed by hand).
+# Your dev SQL Servers (the databases you changed by hand). Each entry in $Databases has the port of its instance.
 $DevServer   = 'localhost'
-$DevPort     = 1433
 $DevUser     = 'sa'
 $DevPassword = 'Password@1'
 
 # Where the shadow databases go. They are DROPPED and recreated on every run, so use a dev server only.
+# Each shadow database is created on the same instance as its dev database.
 $ShadowServer   = $DevServer
-$ShadowPort     = $DevPort
 $ShadowUser     = $DevUser
 $ShadowPassword = $DevPassword
 $ShadowSuffix   = '_LiquibaseShadow'   # shadow name = <first dev database><suffix>
@@ -48,9 +47,12 @@ $DiffTypes = 'tables,columns,indexes,foreignkeys,primarykeys,uniqueconstraints,v
 # One entry per changelog. Folder holds changelog.yaml and changes/. Dev lists the dev databases using it:
 # the first one is diffed (the one you changed by hand); with -Sync the others get the new changesets via `update`.
 $Databases = @(
-    @{ Folder = 'identity';     Dev = @('SupaDupaIdentity') }
-    @{ Folder = 'manufacturer'; Dev = @('SupaDupaManufacturer') }
-    @{ Folder = 'agency';       Dev = @('SupaDupaAgencyShard1', 'SupaDupaAgencyShard2') }
+    @{ Folder = 'identity';     Port = 1434; Dev = @('SupaDupaIdentity') }
+    @{ Folder = 'manufacturer'; Port = 1434; Dev = @('SupaDupaManufacturer') }
+    @{ Folder = 'agency';       Port = 1435; Dev = @('SupaDupaAgencyShard1', 'SupaDupaAgencyShard2') }
+    @{ Folder = 'sync';         Port = 1435; Dev = @('SupaDupaSync') }
+    @{ Folder = 'sales';        Port = 1435; Dev = @('SupaDupaSales') }
+    @{ Folder = 'payment';      Port = 1435; Dev = @('SupaDupaPayment') }
 )
 
 # $true if you made the same hand changes on every Agency shard: -Sync then marks them applied on all shards
@@ -144,6 +146,7 @@ function Add-Include([string] $Changelog, [string] $RelativeFile) {
 # ---------------------------------- -Sync ----------------------------------
 if ($Sync) {
     foreach ($db in $Databases) {
+        $DevPort   = $ShadowPort = $db.Port
         $changelog = "$($db.Folder)/changelog.yaml"
         for ($i = 0; $i -lt $db.Dev.Count; $i++) {
             $dev = $db.Dev[$i]
@@ -164,6 +167,7 @@ if ($Sync) {
 # -------------------------------- Generate ---------------------------------
 $generated = @()
 foreach ($db in $Databases) {
+    $DevPort   = $ShadowPort = $db.Port
     $folder    = $db.Folder
     $changelog = "$folder/changelog.yaml"
     $dev       = $db.Dev[0]

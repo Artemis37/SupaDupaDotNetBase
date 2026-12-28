@@ -1,0 +1,104 @@
+# Manufacturer stack: the Identity and Manufacturer services and their database server. From this folder:
+#
+#   docker compose up --build -d
+#
+# The first time, create the databases (see src/Database/README.md):
+#
+#   docker compose up -d sql-manufacturer
+#   ..\..\src\Database\setup-databases.ps1 -Stack manufacturer
+#
+#   sql-manufacturer  localhost,1434   Identity and Manufacturer databases, with its own CPU and memory cap
+#   Identity          http://localhost:5101/swagger
+#   Manufacturer      http://localhost:5102/swagger
+#
+# The agency stack (docker/agency) is separate and calls Manufacturer on port 5102, like another server would.
+#
+# Override the defaults with environment variables or a .env file next to this file:
+#   DB_SERVER (sql-manufacturer), DB_USER (sa), DB_PASSWORD (Password@1),
+#   SQL_CPUS (2), SQL_MEMORY (2g, the minimum SQL Server accepts),
+#   ADMIN_USERNAME / ADMIN_PASSWORD (the Lab page login),
+#   JWT_SECRET_KEY (use the same one in both stacks), ASPNETCORE_ENVIRONMENT, OTLP_ENDPOINT (http://host.docker.internal:4317)
+#
+# Centralized logs, traces and metrics: start the monitoring stack too (see src/Observability/README.md). The APIs
+# keep working without it.
+
+name: supadupa-manufacturer
+
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  # Makes host.docker.internal resolve on Linux too (Docker Desktop provides it already).
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+x-common-env: &common-env
+  ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+  ASPNETCORE_HTTP_PORTS: "8080"
+  # Must be identical in every service of both stacks: Identity signs tokens, the others validate them.
+  Jwt__SecretKey: ${JWT_SECRET_KEY:-YourSuperSecretKeyForJWTTokenSigningMustBeAtLeast32Characters!}
+  Jwt__Issuer: SupaDupaBase
+  Jwt__Audience: SupaDupaBaseAPI
+  Jwt__ExpirationMinutes: "60"
+  Cors__AllowedOrigins__0: "*"
+  # Logs, traces and metrics go to the OpenTelemetry Collector of the monitoring stack (src/Observability), which
+  # publishes OTLP gRPC on the host's port 4317. Set OTLP_ENDPOINT to empty to turn exporting off.
+  Observability__OtlpEndpoint: ${OTLP_ENDPOINT-http://host.docker.internal:4317}
+
+x-sql-server: &sql-server
+  image: mcr.microsoft.com/mssql/server:2022-latest
+  restart: unless-stopped
+  environment:
+    ACCEPT_EULA: "Y"
+    MSSQL_PID: Developer
+    MSSQL_SA_PASSWORD: ${DB_PASSWORD:-Password@1}
+  healthcheck:
+    test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' > /dev/null"]
+    interval: 5s
+    timeout: 5s
+    retries: 24
+
+x-sql-ready: &sql-ready
+  condition: service_healthy
+
+services:
+  sql-manufacturer:
+    <<: *sql-server
+    cpus: ${SQL_CPUS:-2}
+    mem_limit: ${SQL_MEMORY:-2g}
+    ports:
+      - "1434:1433"
+    volumes:
+      - sql-manufacturer-data:/var/opt/mssql
+
+  identity:
+    <<: *service-defaults
+    image: supadupa/identity-api
+    build:
+      context: ../..
+      dockerfile: src/Services/Identity/Identity.Api/Dockerfile
+    depends_on:
+      sql-manufacturer: *sql-ready
+    environment:
+      <<: *common-env
+      # The admin login for the Lab page.
+      Admin__Username: ${ADMIN_USERNAME:-admin}
+      Admin__Password: ${ADMIN_PASSWORD:-Admin@123}
+      ConnectionStrings__Identity: Server=${DB_SERVER:-sql-manufacturer};Database=SupaDupaIdentity;User Id=${DB_USER:-sa};Password=${DB_PASSWORD:-Password@1};TrustServerCertificate=true;
+    ports:
+      - "5101:8080"
+
+  manufacturer:
+    <<: *service-defaults
+    image: supadupa/manufacturer-api
+    build:
+      context: ../..
+      dockerfile: src/Services/Manufacturer/Manufacturer.Api/Dockerfile
+    depends_on:
+      sql-manufacturer: *sql-ready
+    environment:
+      <<: *common-env
+      ConnectionStrings__Manufacturer: Server=${DB_SERVER:-sql-manufacturer};Database=SupaDupaManufacturer;User Id=${DB_USER:-sa};Password=${DB_PASSWORD:-Password@1};TrustServerCertificate=true;
+    ports:
+      - "5102:8080"
+
+volumes:
+  sql-manufacturer-data:

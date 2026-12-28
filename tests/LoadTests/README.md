@@ -6,7 +6,7 @@
 |---|---|
 | [`stress.js`](stress.js) | The k6 stress script: logs in once, then sends a mix of reads and writes to all three APIs. |
 | [`run-stress.ps1`](run-stress.ps1) | Asks for a number of requests per second and keeps that rate until you press Esc. |
-| [`../../docker-compose.loadtest.yml`](../../docker-compose.loadtest.yml) | Compose override that limits each API's CPU and memory and turns off rate limiting. |
+| `docker-compose.loadtest.yml` in [`docker/manufacturer`](../../docker/manufacturer/docker-compose.loadtest.yml) and [`docker/agency`](../../docker/agency/docker-compose.loadtest.yml) | Compose overrides that limit each API's CPU and memory and turn off rate limiting. |
 
 ## Prerequisites
 
@@ -20,13 +20,15 @@ From the repo root:
 
 ```powershell
 # 1. Start the APIs with limits and rate limiting off
-docker compose -f docker-compose.yml -f docker-compose.loadtest.yml up -d
+docker compose -f docker/manufacturer/docker-compose.yml -f docker/manufacturer/docker-compose.loadtest.yml up -d
+docker compose -f docker/agency/docker-compose.yml -f docker/agency/docker-compose.loadtest.yml up -d
 
 # 2. Run the stress test (about 12 minutes by default)
 k6 run tests/LoadTests/stress.js
 
 # 3. Back to the normal stack (no limits, rate limiting on)
-docker compose up -d
+docker compose -f docker/manufacturer/docker-compose.yml up -d
+docker compose -f docker/agency/docker-compose.yml up -d
 ```
 
 To see a live dashboard at http://localhost:5665 and save an HTML report when the run ends:
@@ -94,16 +96,17 @@ stops after `DURATION` (24h by default).
 
 ## API limits
 
-The defaults come from `docker-compose.loadtest.yml`. Override them with environment variables or a `.env` file next to the compose files.
+The defaults come from the `docker-compose.loadtest.yml` of each stack. Override them with environment variables or a `.env` file next to that file.
 
 | Service | CPU | Memory | Variables |
 |---|---|---|---|
 | Identity | 0.5 | 256M | `IDENTITY_CPUS`, `IDENTITY_MEMORY` |
 | Manufacturer | 1 | 512M | `MANUFACTURER_CPUS`, `MANUFACTURER_MEMORY` |
 | Agency | 1 | 512M | `AGENCY_CPUS`, `AGENCY_MEMORY` |
+| Sync, Sales, Payment | 0.5 | 256M | `SYNC_CPUS`, `SYNC_MEMORY`, and the same for `SALES_` and `PAYMENT_` |
 
 ```powershell
-$env:AGENCY_CPUS="2"; $env:AGENCY_MEMORY="1G"; docker compose -f docker-compose.yml -f docker-compose.loadtest.yml up -d
+$env:AGENCY_CPUS="2"; $env:AGENCY_MEMORY="1G"; docker compose -f docker/agency/docker-compose.yml -f docker/agency/docker-compose.loadtest.yml up -d
 ```
 
 The override also:
@@ -115,7 +118,7 @@ The override also:
 
 Optionally:
 
-- **SQL Server** is not limited by this file. Limit it separately to decide whether the database should be a bottleneck, e.g. `docker update --cpus 2 --memory 4g sqlserver`.
+- **SQL Server** is limited in each stack's `docker-compose.yml` (2 CPUs, 2 GB). Change it with `SQL_CPUS` and `SQL_MEMORY` to decide whether the database should be the bottleneck.
 - **Docker Desktop's total** CPU and memory (the WSL2 VM) can be capped in `%UserProfile%\.wslconfig`:
 
   ```ini

@@ -1,0 +1,142 @@
+# Agency stack: the Agency, Sync, Sales and Payment services and their database server. From this folder:
+#
+#   docker compose up --build -d
+#
+# The first time, create the databases (see src/Database/README.md):
+#
+#   docker compose up -d sql-agency
+#   ..\..\src\Database\setup-databases.ps1 -Stack agency
+#
+#   sql-agency  localhost,1435   Agency shards, Sync, Sales and Payment databases, with its own CPU and memory cap
+#   Agency      http://localhost:5103/swagger
+#   Sync        http://localhost:5104/swagger
+#   Sales       http://localhost:5105/swagger
+#   Payment     http://localhost:5106/swagger
+#
+# Logging in and importing or syncing vehicles need the manufacturer stack (docker/manufacturer) too. This stack starts
+# without it, and reaches it through the host at MANUFACTURER_URL.
+#
+# Override the defaults with environment variables or a .env file next to this file:
+#   MANUFACTURER_URL (http://host.docker.internal:5102),
+#   DB_SERVER (sql-agency), DB_USER (sa), DB_PASSWORD (Password@1),
+#   SQL_CPUS (2), SQL_MEMORY (2g, the minimum SQL Server accepts), SYNC_INTERVAL (00:05:00),
+#   JWT_SECRET_KEY (use the same one in both stacks), ASPNETCORE_ENVIRONMENT, OTLP_ENDPOINT (http://host.docker.internal:4317)
+#
+# Centralized logs, traces and metrics: start the monitoring stack too (see src/Observability/README.md). The APIs
+# keep working without it.
+
+name: supadupa-agency
+
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  # Makes host.docker.internal resolve on Linux too (Docker Desktop provides it already).
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+x-common-env: &common-env
+  ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+  ASPNETCORE_HTTP_PORTS: "8080"
+  # Must be identical in every service of both stacks: Identity signs tokens, the others validate them.
+  Jwt__SecretKey: ${JWT_SECRET_KEY:-YourSuperSecretKeyForJWTTokenSigningMustBeAtLeast32Characters!}
+  Jwt__Issuer: SupaDupaBase
+  Jwt__Audience: SupaDupaBaseAPI
+  Jwt__ExpirationMinutes: "60"
+  Cors__AllowedOrigins__0: "*"
+  # Logs, traces and metrics go to the OpenTelemetry Collector of the monitoring stack (src/Observability), which
+  # publishes OTLP gRPC on the host's port 4317. Set OTLP_ENDPOINT to empty to turn exporting off.
+  Observability__OtlpEndpoint: ${OTLP_ENDPOINT-http://host.docker.internal:4317}
+
+x-sql-server: &sql-server
+  image: mcr.microsoft.com/mssql/server:2022-latest
+  restart: unless-stopped
+  environment:
+    ACCEPT_EULA: "Y"
+    MSSQL_PID: Developer
+    MSSQL_SA_PASSWORD: ${DB_PASSWORD:-Password@1}
+  healthcheck:
+    test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' > /dev/null"]
+    interval: 5s
+    timeout: 5s
+    retries: 24
+
+x-sql-ready: &sql-ready
+  condition: service_healthy
+
+services:
+  sql-agency:
+    <<: *sql-server
+    cpus: ${SQL_CPUS:-2}
+    mem_limit: ${SQL_MEMORY:-2g}
+    ports:
+      - "1435:1433"
+    volumes:
+      - sql-agency-data:/var/opt/mssql
+
+  agency:
+    <<: *service-defaults
+    image: supadupa/agency-api
+    build:
+      context: ../..
+      dockerfile: src/Services/Agency/Agency.Api/Dockerfile
+    depends_on:
+      sql-agency: *sql-ready
+    environment:
+      <<: *common-env
+      Services__Manufacturer__BaseUrl: ${MANUFACTURER_URL:-http://host.docker.internal:5102}
+      Sharding__VirtualNodesPerShard: "150"
+      Sharding__Shards__0__Name: agency-shard-1
+      Sharding__Shards__0__ConnectionString: Server=${DB_SERVER:-sql-agency};Database=SupaDupaAgencyShard1;User Id=${DB_USER:-sa};Password=${DB_PASSWORD:-Password@1};TrustServerCertificate=true;
+      Sharding__Shards__1__Name: agency-shard-2
+      Sharding__Shards__1__ConnectionString: Server=${DB_SERVER:-sql-agency};Database=SupaDupaAgencyShard2;User Id=${DB_USER:-sa};Password=${DB_PASSWORD:-Password@1};TrustServerCertificate=true;
+    ports:
+      - "5103:8080"
+
+  sync:
+    <<: *service-defaults
+    image: supadupa/sync-api
+    build:
+      context: ../..
+      dockerfile: src/Services/Sync/Sync.Api/Dockerfile
+    depends_on:
+      sql-agency: *sql-ready
+    environment:
+      <<: *common-env
+      ConnectionStrings__Sync: Server=${DB_SERVER:-sql-agency};Database=SupaDupaSync;User Id=${DB_USER:-sa};Password=${DB_PASSWORD:-Password@1};TrustServerCertificate=true;
+      Services__Manufacturer__BaseUrl: ${MANUFACTURER_URL:-http://host.docker.internal:5102}
+      Services__Manufacturer__TimeoutSeconds: "30"
+      Sync__Interval: ${SYNC_INTERVAL:-00:05:00}
+    ports:
+      - "5104:8080"
+
+  sales:
+    <<: *service-defaults
+    image: supadupa/sales-api
+    build:
+      context: ../..
+      dockerfile: src/Services/Sales/Sales.Api/Dockerfile
+    depends_on:
+      sql-agency: *sql-ready
+    environment:
+      <<: *common-env
+      ConnectionStrings__Sales: Server=${DB_SERVER:-sql-agency};Database=SupaDupaSales;User Id=${DB_USER:-sa};Password=${DB_PASSWORD:-Password@1};TrustServerCertificate=true;
+      Services__Agency__BaseUrl: http://agency:8080
+      Services__Payment__BaseUrl: http://payment:8080
+    ports:
+      - "5105:8080"
+
+  payment:
+    <<: *service-defaults
+    image: supadupa/payment-api
+    build:
+      context: ../..
+      dockerfile: src/Services/Payment/Payment.Api/Dockerfile
+    depends_on:
+      sql-agency: *sql-ready
+    environment:
+      <<: *common-env
+      ConnectionStrings__Payment: Server=${DB_SERVER:-sql-agency};Database=SupaDupaPayment;User Id=${DB_USER:-sa};Password=${DB_PASSWORD:-Password@1};TrustServerCertificate=true;
+    ports:
+      - "5106:8080"
+
+volumes:
+  sql-agency-data:

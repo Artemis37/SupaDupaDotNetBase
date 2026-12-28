@@ -9,7 +9,8 @@
     actual requests per second) is printed. k6's full output is saved under tests/LoadTests/results/.
 
     Start the APIs with the load-test limits first (from the repo root):
-        docker compose -f docker-compose.yml -f docker-compose.loadtest.yml up -d
+        docker compose -f docker/manufacturer/docker-compose.yml -f docker/manufacturer/docker-compose.loadtest.yml up -d
+        docker compose -f docker/agency/docker-compose.yml -f docker/agency/docker-compose.loadtest.yml up -d
 
 .PARAMETER Rate
     Target HTTP requests per second. Asked for when left out.

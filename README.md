@@ -12,9 +12,16 @@ Built for portability and quick setup; some features are intentionally deferred 
 | **Identity** (`src/Services/Identity`) | Accounts (Manufacturer or Agency), login, JWT issuing. | One database |
 | **Manufacturer** (`src/Services/Manufacturer`) | Manufacturer profile, Model → Variant → Vehicle stock, export catalog, buy requests from agencies. | One database |
 | **Agency** (`src/Services/Agency`) | Agency profile, importing vehicles from manufacturers, inventory, customers, sales and transactions. | Sharded (consistent-hash ring) |
+| **Sync** (`src/Services/Sync`) | Copies every manufacturer's vehicles, on request and every 5 minutes. | One database |
+| **Sales** (`src/Services/Sales`) | Orders: a sale that reserves the vehicle in Agency, charges it in Payment, then marks it sold in Agency. | One database |
+| **Payment** (`src/Services/Payment`) | A fake payment provider that can approve, decline, answer slowly or hang. | One database |
 
-Each service follows Clean Architecture (`*.Api` → `*.Application` → `*.Domain` ← `*.Infrastructure`) and can be
-deployed on its own. Shared building blocks live in `src/Shared`.
+Identity and Manufacturer use one SQL Server instance (`sql-manufacturer`), the other four services another (`sql-agency`),
+each with its own CPU and memory cap.
+
+Identity, Manufacturer and Agency follow Clean Architecture (`*.Api` → `*.Application` → `*.Domain` ← `*.Infrastructure`).
+Sync, Sales and Payment are one small project each, without any resilience or consistency pattern yet: what can go wrong is
+listed in [docs/technical/known-problems.md](docs/technical/known-problems.md). Every service can be deployed on its own. Shared building blocks live in `src/Shared`.
 
 ```mermaid
 flowchart LR
@@ -22,6 +29,10 @@ flowchart LR
     Client -->|JWT| Manufacturer
     Client -->|JWT| Agency
     Agency -->|"HTTP: POST api/buy-requests (forwards the JWT)"| Manufacturer
+    Client -->|JWT| Sales
+    Sales -->|"HTTP: reserve, sell"| Agency
+    Sales -->|"HTTP: charge"| Payment
+    Sync -->|"HTTP: GET api/vehicle-feed (service token)"| Manufacturer
 
     Identity --> IdentityDb[(Identity DB)]
     Manufacturer --> ManufacturerDb[(Manufacturer DB)]
@@ -45,7 +56,14 @@ flowchart LR
 5. The agency adds customers and sells vehicles (`POST api/inventory/{id}/sell`), which records a Sale transaction.
 
 Because the Agency service has its own copies, inventory, customers, sales and transactions keep working while the Manufacturer
-service is down; only importing returns `503 SERVICE_UNAVAILABLE`. Keeping the copies in sync with the Manufacturer service is a TODO.
+service is down; only importing returns `503 SERVICE_UNAVAILABLE`. The Sync service copies the
+manufacturers' whole vehicle list to its own database; the Agency service doesn't use that copy yet.
+
+### Admin
+
+The admin login comes from configuration (`Admin:Username` and `Admin:Password` of the Identity service) and can't be registered.
+It controls the sync (`Sync:Interval`, `Sync:BatchSize` and `Sync:Enabled` in the Sync service's `appsettings.json`), adds mock vehicles
+and sets how the fake payment provider behaves. All of it is on the **Lab** page of the test UI.
 
 ### Agency sharding (consistent hashing)
 
@@ -98,6 +116,9 @@ by a global query filter.
 | `ConnectionStrings:Manufacturer` | Manufacturer | Full connection string including `Database=...`. |
 | `Sharding:Shards[]` (`Name`, `ConnectionString`) | Agency | One entry per shard. The **name** is what is hashed onto the ring, so never rename a shard that holds data. |
 | `Sharding:VirtualNodesPerShard` | Agency | Points per shard on the ring (default 150). |
+| `Admin` (`Username`, `Password`) | Identity | The admin login. Leave out for no admin. |
+| `Sync` (`Interval`, `BatchSize`, `Enabled`) | Sync | Pause between scheduled syncs (`00:05:00`), vehicles per call, and whether the schedule is on at startup. |
+| `Services:{Name}:BaseUrl`, `TimeoutSeconds` | Sync, Sales | Addresses of the services they call. |
 | `Services:Manufacturer:BaseUrl` | Agency | URL of the Manufacturer service (`https://localhost:7102` in development). |
 | `Jwt` (`SecretKey`, `Issuer`, `Audience`, `ExpirationMinutes`) | all | Must be identical in every service. Identity signs tokens, the others validate them. |
 | `Cors:AllowedOrigins` | all | Frontend origins, e.g. `http://localhost:4200`. `*` allows any origin (without credentials). |
@@ -112,24 +133,35 @@ so apply it before starting the services.
 
 Create the databases and apply the schema with Liquibase; the commands are in [src/Database/README.md](src/Database/README.md).
 
-Then start the three services (each in its own terminal), or use a multi-project start in Visual Studio / Rider:
+Then start the services (each in its own terminal), or use a multi-project start in Visual Studio / Rider:
 
 ```bash
 dotnet run --project src/Services/Identity/Identity.Api --launch-profile https       # https://localhost:7101
 dotnet run --project src/Services/Manufacturer/Manufacturer.Api --launch-profile https # https://localhost:7102
 dotnet run --project src/Services/Agency/Agency.Api --launch-profile https           # https://localhost:7103
+dotnet run --project src/Services/Sync/Sync.Api --launch-profile https               # https://localhost:7104
+dotnet run --project src/Services/Sales/Sales.Api --launch-profile https             # https://localhost:7105
+dotnet run --project src/Services/Payment/Payment.Api --launch-profile https         # https://localhost:7106
 ```
 
 Swagger UI is available at `/swagger` in Development. Each API project has a `.http` file with the whole flow.
 
 ### 2b. Run with Docker Compose
 
-`docker-compose.yml` starts the three services; no .NET SDK or dev certificate is needed. SQL Server is not part of the
-stack: the services connect to your own SQL Server, by default the one on the host's port 1433 (`host.docker.internal,1433`).
-Apply the schema to it with Liquibase first (see [src/Database/README.md](src/Database/README.md)), then:
+There are two stacks, each with its own SQL Server instance, that start and stop on their own. No .NET SDK or dev certificate
+is needed.
+
+| Stack | Services | SQL Server |
+|-------|----------|------------|
+| [docker/manufacturer](docker/manufacturer/docker-compose.yml) | Identity, Manufacturer | `localhost,1434` |
+| [docker/agency](docker/agency/docker-compose.yml) | Agency, Sync, Sales, Payment | `localhost,1435` |
+
+The first time, start the databases and create the schema with Liquibase (see [src/Database/README.md](src/Database/README.md)).
+Then start both stacks:
 
 ```bash
-docker compose up --build -d
+docker compose -f docker/manufacturer/docker-compose.yml up --build -d
+docker compose -f docker/agency/docker-compose.yml up --build -d
 ```
 
 | Container | URL |
@@ -137,17 +169,20 @@ docker compose up --build -d
 | Identity | http://localhost:5101/swagger |
 | Manufacturer | http://localhost:5102/swagger |
 | Agency | http://localhost:5103/swagger |
+| Sync | http://localhost:5104/swagger |
+| Sales | http://localhost:5105/swagger |
+| Payment | http://localhost:5106/swagger |
 
-Inside the compose network the services use plain HTTP (Agency calls `http://manufacturer:8080`). Settings come from
-environment variables in the compose file; override `DB_SERVER`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET_KEY` or
-`ASPNETCORE_ENVIRONMENT` from your shell or a `.env` file.
+The services use plain HTTP. Agency and Sync call Manufacturer through its published port (`http://host.docker.internal:5102`), as if
+it were on another server; change that with `MANUFACTURER_URL`. The settings you can override, from your shell or a `.env` file
+in the stack's folder, are listed at the top of each compose file. `JWT_SECRET_KEY` must be the same in both.
 
-Try the outage behaviour with `docker compose stop manufacturer`: Agency's inventory, customers and sales keep working and
-imports return `503` until `docker compose start manufacturer`.
+Try the outage behaviour with `docker compose -f docker/manufacturer/docker-compose.yml stop manufacturer`: Agency's inventory, customers and sales keep working and
+imports return `503` until you `start` it again. To take the whole manufacturer side down, use `down` on that file.
 
-**From Visual Studio:** right-click the **docker-compose** project → **Set as Startup Project**, then press **F5**. Visual Studio
-builds the images, starts the same stack (Docker Desktop must be running) with the debugger attached to all three services,
-and opens the Identity Swagger page. It uses the same `supadupa` stack name as the command line, so the containers and
+**From Visual Studio:** right-click the **docker-compose** project in `docker/manufacturer` or `docker/agency` → **Set as Startup Project**, then press **F5**. Visual Studio
+builds the images, starts that stack (Docker Desktop must be running) with the debugger attached to the services,
+and opens a Swagger page. It uses the same stack name as the command line, so the containers and
 database volume are shared; a Visual Studio **Clean**/**Rebuild** stops the stack. Stop any stack started from the terminal
 before pressing F5, otherwise the ports are already taken.
 
@@ -165,7 +200,7 @@ npm install
 npm start   # http://localhost:4200
 ```
 
-The dev server proxies to the services' HTTP ports (5101/5102/5103). **Account → Seed demo data** creates a manufacturer
+The dev server proxies to the services' HTTP ports (5101 to 5106). **Account → Seed demo data** creates a manufacturer
 and an agency with sample data. The header switches between logged-in accounts, and a side panel logs every request and
 response. See [src/Frontend/README.md](src/Frontend/README.md).
 
@@ -196,6 +231,7 @@ the frequently used commands are in [src/Database/README.md](src/Database/README
 | `identity/changelog.yaml` | `SupaDupaIdentity` |
 | `manufacturer/changelog.yaml` | `SupaDupaManufacturer` |
 | `agency/changelog.yaml` | every Agency shard (`SupaDupaAgencyShard1`, `SupaDupaAgencyShard2`, ...) |
+| `sync/`, `sales/`, `payment/changelog.yaml` | `SupaDupaSync`, `SupaDupaSales`, `SupaDupaPayment` |
 
 Each database has a Liquibase settings file in `src/Database` (`identity.properties`, `manufacturer.properties`,
 `agency-shard1.properties`, ...) with its server, credentials and changelog, so applying the schema is
@@ -204,7 +240,7 @@ for it as well as an entry in `Sharding:Shards`.
 
 To change the schema:
 
-1. Add a new file such as `agency/changes/002-add-vin-to-transactions.sql` with one or more `--changeset` blocks (and
+1. Add a new file such as `agency/changes/003-add-vin-to-transactions.sql` with one or more `--changeset` blocks (and
    `--rollback` statements), and include it at the end of that database's `changelog.yaml`. Never edit an applied changeset.
 2. Make the same change to the EF Core model (entity + `OnModelCreating`), which is still the mapping the services use and
    the schema the integration tests create on SQLite.
@@ -222,11 +258,11 @@ dotnet test SupaDupaDotNetBase.slnx
 
 - `tests/Shared.Tests` – hash ring and messaging pipeline unit tests.
 - `tests/Manufacturer.Application.Tests` – handler unit tests.
-- `tests/IntegrationTests` – runs all three services in memory (`WebApplicationFactory`) on SQLite in-memory databases
+- `tests/IntegrationTests` – runs all six services in memory (`WebApplicationFactory`) on SQLite in-memory databases
   (two Agency shards, schema created from the EF model) and tests the full flows: auth, stock, buy requests, imports through real HTTP between services,
   sales, shard placement/isolation, and the Agency service working while the Manufacturer service is down.
 - `tests/LoadTests` – k6 stress test against the Docker stack, with CPU/memory-limited APIs from
-  `docker-compose.loadtest.yml`. See [tests/LoadTests/README.md](tests/LoadTests/README.md).
+  `docker-compose.loadtest.yml` in each stack's folder. See [tests/LoadTests/README.md](tests/LoadTests/README.md).
 
 ---
 
@@ -246,6 +282,14 @@ dotnet test SupaDupaDotNetBase.slnx
 | Agency | `GET api/inventory`, `POST api/inventory/{id}/sell` | Agency |
 | Agency | `GET/POST api/customers` | Agency |
 | Agency | `GET api/transactions` | Agency |
+| Agency | `POST api/inventory/{id}/reserve` (called by Sales) | Agency |
+| Manufacturer | `POST api/mock-data/vehicles` | Admin |
+| Manufacturer | `GET api/vehicle-feed` (called by Sync) | Admin, or a service token |
+| Sync | `GET api/sync`, `POST api/sync/run`, `POST api/sync/start`, `POST api/sync/stop` | Admin |
+| Sync | `GET api/vehicles` | any account |
+| Sales | `GET/POST api/orders` | Agency |
+| Payment | `GET/POST api/payments` | Agency |
+| Payment | `GET/PUT api/payment-mode` | Admin |
 
 ---
 
@@ -288,18 +332,20 @@ SupaDupaBase/
 │   ├── Services/
 │   │   ├── Identity/      Identity.Api | .Application | .Domain | .Infrastructure
 │   │   ├── Manufacturer/  Manufacturer.Api | .Application | .Domain | .Infrastructure
-│   │   └── Agency/        Agency.Api | .Application | .Domain | .Infrastructure
+│   │   ├── Agency/        Agency.Api | .Application | .Domain | .Infrastructure
+│   │   └── Sync/, Sales/, Payment/    One project each: Sync.Api, Sales.Api, Payment.Api
 │   ├── Database/          # Liquibase changelogs + one settings file per database
-│   ├── Frontend/          # Angular test UI for the three APIs
+│   ├── Frontend/          # Angular test UI for the APIs
 │   └── Observability/     # Monitoring stack (own compose): OTel Collector, APM Server, Elasticsearch, Kibana
 ├── tests/
 │   ├── Shared.Tests/
 │   ├── Manufacturer.Application.Tests/
 │   ├── IntegrationTests/
 │   └── LoadTests/                 # k6 stress test
-├── docker-compose.yml             # The three services (SQL Server and Liquibase are run separately)
-├── docker-compose.loadtest.yml    # Load-test overrides: CPU/memory limits, rate limiting off
-├── docker-compose.dcproj          # Visual Studio project to run/debug the compose stack (F5)
+├── docker/                        # Two separate stacks. Each folder has docker-compose.yml, docker-compose.loadtest.yml
+│   │                              # (CPU/memory limits, rate limiting off) and docker-compose.dcproj (Visual Studio, F5)
+│   ├── manufacturer/              # Identity, Manufacturer and their SQL Server
+│   └── agency/                    # Agency, Sync, Sales, Payment and their SQL Server
 ├── Directory.Build.props          # Shared project settings (net10.0, nullable, implicit usings)
 └── SupaDupaDotNetBase.slnx
 ```
