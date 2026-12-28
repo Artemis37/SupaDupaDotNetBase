@@ -4,6 +4,9 @@ receivers:
     protocols:
       grpc:
         endpoint: 0.0.0.0:4317
+        # The APIs send up to 1,000 log lines at once. With long errors, that is more than the default 4 MB. The collector
+        # refused it, and the API tried the same lines again and again while all later ones waited.
+        max_recv_msg_size_mib: 16
       http:
         endpoint: 0.0.0.0:4318
 
@@ -11,9 +14,18 @@ processors:
   # Refuse data instead of crashing when the collector runs out of memory.
   memory_limiter:
     check_interval: 1s
-    limit_mib: 400
-    spike_limit_mib: 100
-  batch: {}
+    limit_mib: 120
+    spike_limit_mib: 30
+  batch:
+    send_batch_size: 1000
+    send_batch_max_size: 1000
+  # @BR-hardware-view-013 @ADR-hardware-view-009 — how many requests the APIs answered, as a plain number. The dashboard
+  # compares it with the number of requests that have details, to show whether any were lost.
+  transform/requests:
+    metric_statements:
+      - context: metric
+        statements:
+          - extract_count_metric(true) where metric.name == "http.server.request.duration"
 
 exporters:
   otlp_grpc/apm:
@@ -22,6 +34,8 @@ exporters:
       insecure: true
     headers:
       Authorization: "Bearer ${env:APM_SECRET_TOKEN}"
+    # With the default, 5 seconds, a busy APM Server got the same data twice.
+    timeout: 30s
     # Keeps retrying (in memory) while APM Server or Elasticsearch restarts.
     retry_on_failure:
       enabled: true
@@ -39,5 +53,5 @@ service:
       exporters: [otlp_grpc/apm]
     metrics:
       receivers: [otlp]
-      processors: [memory_limiter, batch]
+      processors: [memory_limiter, transform/requests, batch]
       exporters: [otlp_grpc/apm]

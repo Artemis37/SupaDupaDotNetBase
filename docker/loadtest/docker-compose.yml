@@ -31,7 +31,7 @@ services:
       Jwt__Issuer: SupaDupaBase
       Jwt__Audience: SupaDupaBaseAPI
       Jwt__ExpirationMinutes: "60"
-      Observability__OtlpEndpoint: ${OTLP_ENDPOINT-http://host.docker.internal:4317}
+      Observability__OtlpEndpoint: ${OTLP_ENDPOINT-http://host.docker.internal:14317}
       Services__Identity__BaseUrl: http://host.docker.internal:5101
       Services__Manufacturer__BaseUrl: http://host.docker.internal:5102
       Services__Agency__BaseUrl: http://host.docker.internal:5103

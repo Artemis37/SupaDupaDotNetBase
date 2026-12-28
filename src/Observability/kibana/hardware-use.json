@@ -1,0 +1,1967 @@
+{
+  "title": "Hardware use",
+  "description": "CPU, memory, disk and response time per service.",
+  "time_range": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "refresh_interval": {
+    "pause": true,
+    "value": 10000
+  },
+  "options": {
+    "sync_colors": true,
+    "sync_cursor": true,
+    "sync_tooltips": false,
+    "use_margins": true
+  },
+  "panels": [
+    {
+      "type": "markdown",
+      "grid": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 14
+      },
+      "config": {
+        "content": "**To look at one load test:** open its details on the Lab page, and set that start and end time here at the top right.\n\n**A chart at 100% of a limit** means the service ran out of that hardware. **Nothing near 100%, but slow responses** means the requests were waiting for something else, often for each other in a database. Query Store in SSMS shows which query.\n\n**A full database server is normal:** SQL Server keeps all the memory it may use. Too little memory shows as many disk reads. Disk has no limit per service, so there is no percentage."
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 0,
+        "y": 14,
+        "w": 8,
+        "h": 6
+      },
+      "config": {
+        "type": "metric",
+        "title": "Request steps kept",
+        "description": "Requests whose steps and database queries can be looked up. Below 99%: the monitoring could not keep up yet. If it stays below, the rest is lost. CPU, memory and disk are still complete. Opened Swagger pages count as lost too.",
+        "data_source": {
+          "type": "data_view_spec",
+          "index_pattern": "metrics-apm.app.*,-metrics-apm.app.loadtest_api*,traces-apm*,logs-apm*",
+          "time_field": "@timestamp"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "operation": "formula",
+            "formula": "100*count(kql='processor.event: transaction and transaction.type: request and not service.name: loadtest-api')/sum(http.server.request.duration_count)",
+            "label": "of all requests",
+            "format": {
+              "type": "number",
+              "decimals": 1,
+              "suffix": "%"
+            }
+          },
+          {
+            "type": "secondary",
+            "operation": "formula",
+            "formula": "sum(http.server.request.duration_count)",
+            "label": "Requests",
+            "format": {
+              "type": "number",
+              "decimals": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 8,
+        "y": 14,
+        "w": 8,
+        "h": 6
+      },
+      "config": {
+        "type": "metric",
+        "title": "Log lines kept",
+        "description": "Requests whose own log line can be looked up. Below 99%: the monitoring could not keep up yet. If it stays below, the rest is lost. CPU, memory and disk are still complete. Opened Swagger pages count as lost too.",
+        "data_source": {
+          "type": "data_view_spec",
+          "index_pattern": "metrics-apm.app.*,-metrics-apm.app.loadtest_api*,traces-apm*,logs-apm*",
+          "time_field": "@timestamp"
+        },
+        "metrics": [
+          {
+            "type": "primary",
+            "operation": "formula",
+            "formula": "100*count(kql='data_stream.type: logs and labels.RequestMethod: * and not service.name: loadtest-api')/sum(http.server.request.duration_count)",
+            "label": "of all requests",
+            "format": {
+              "type": "number",
+              "decimals": 1,
+              "suffix": "%"
+            }
+          },
+          {
+            "type": "secondary",
+            "operation": "formula",
+            "formula": "sum(http.server.request.duration_count)",
+            "label": "Requests",
+            "format": {
+              "type": "number",
+              "decimals": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 16,
+        "y": 0,
+        "w": 32,
+        "h": 20
+      },
+      "config": {
+        "type": "data_table",
+        "title": "Each service in the chosen period",
+        "description": "No limit is shown for a service that has none.",
+        "data_source": {
+          "type": "data_view_spec",
+          "index_pattern": "metrics-hardware*",
+          "time_field": "@timestamp"
+        },
+        "rows": [
+          {
+            "operation": "terms",
+            "fields": [
+              "service.name"
+            ],
+            "limit": 12,
+            "rank_by": {
+              "type": "alphabetical",
+              "direction": "asc"
+            },
+            "label": "Service"
+          }
+        ],
+        "metrics": [
+          {
+            "operation": "formula",
+            "formula": "average(container.cpu.usage.total)/1000000000",
+            "label": "CPUs, average",
+            "format": {
+              "type": "number",
+              "decimals": 2
+            }
+          },
+          {
+            "operation": "formula",
+            "formula": "max(container.cpu.usage.total)/1000000000",
+            "label": "CPUs, highest",
+            "format": {
+              "type": "number",
+              "decimals": 2
+            }
+          },
+          {
+            "operation": "formula",
+            "formula": "max(container.cpu.limit)",
+            "label": "CPU limit",
+            "format": {
+              "type": "number",
+              "decimals": 2
+            }
+          },
+          {
+            "operation": "formula",
+            "formula": "max(container.memory.anon)",
+            "label": "Memory, highest",
+            "format": {
+              "type": "bytes",
+              "decimals": 1
+            }
+          },
+          {
+            "operation": "formula",
+            "formula": "max(container.memory.usage.limit)",
+            "label": "Memory limit",
+            "format": {
+              "type": "bytes",
+              "decimals": 1
+            }
+          },
+          {
+            "operation": "formula",
+            "formula": "max(container.blockio.io_service_bytes_recursive, kql='operation: read')",
+            "label": "Disk read per second, highest",
+            "format": {
+              "type": "bytes",
+              "decimals": 1
+            }
+          },
+          {
+            "operation": "formula",
+            "formula": "max(container.blockio.io_service_bytes_recursive, kql='operation: write')",
+            "label": "Disk written per second, highest",
+            "format": {
+              "type": "bytes",
+              "decimals": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 12
+      },
+      "config": {
+        "type": "xy",
+        "title": "Response time, p95",
+        "description": "95 of 100 requests took at most this long, measured in the API.",
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "data_view_spec",
+              "index_pattern": "metrics-apm.app.*,-metrics-apm.app.loadtest_api*",
+              "time_field": "@timestamp"
+            },
+            "x": {
+              "operation": "date_histogram",
+              "field": "@timestamp",
+              "suggested_interval": "5s",
+              "include_empty_rows": true
+            },
+            "y": [
+              {
+                "operation": "percentile",
+                "field": "http.server.request.duration",
+                "percentile": 95,
+                "filter": {
+                  "expression": "service.name: identity-api",
+                  "language": "kql"
+                },
+                "label": "identity-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 3,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#61a2ff"
+                }
+              },
+              {
+                "operation": "percentile",
+                "field": "http.server.request.duration",
+                "percentile": 95,
+                "filter": {
+                  "expression": "service.name: manufacturer-api",
+                  "language": "kql"
+                },
+                "label": "manufacturer-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 3,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#16c5c0"
+                }
+              },
+              {
+                "operation": "percentile",
+                "field": "http.server.request.duration",
+                "percentile": 95,
+                "filter": {
+                  "expression": "service.name: agency-api",
+                  "language": "kql"
+                },
+                "label": "agency-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 3,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#f6726a"
+                }
+              },
+              {
+                "operation": "percentile",
+                "field": "http.server.request.duration",
+                "percentile": 95,
+                "filter": {
+                  "expression": "service.name: sync-api",
+                  "language": "kql"
+                },
+                "label": "sync-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 3,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#eaae01"
+                }
+              },
+              {
+                "operation": "percentile",
+                "field": "http.server.request.duration",
+                "percentile": 95,
+                "filter": {
+                  "expression": "service.name: sales-api",
+                  "language": "kql"
+                },
+                "label": "sales-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 3,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#ee72a6"
+                }
+              },
+              {
+                "operation": "percentile",
+                "field": "http.server.request.duration",
+                "percentile": 95,
+                "filter": {
+                  "expression": "service.name: payment-api",
+                  "language": "kql"
+                },
+                "label": "payment-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 3,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b5e5f2"
+                }
+              }
+            ]
+          }
+        ],
+        "legend": {
+          "visibility": "visible",
+          "position": "right",
+          "placement": "outside",
+          "size": "l",
+          "layout": {
+            "type": "grid",
+            "truncate": {
+              "enabled": false
+            }
+          }
+        },
+        "axis": {
+          "x": {
+            "title": {
+              "visible": false
+            }
+          },
+          "y": {
+            "title": {
+              "visible": false
+            }
+          }
+        },
+        "styling": {
+          "fitting": {
+            "type": "none"
+          },
+          "interpolation": "linear",
+          "points": {
+            "visibility": "auto"
+          }
+        }
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 24,
+        "y": 20,
+        "w": 24,
+        "h": 12
+      },
+      "config": {
+        "type": "xy",
+        "title": "Response time, p99",
+        "description": "99 of 100 requests took at most this long, measured in the API.",
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "data_view_spec",
+              "index_pattern": "metrics-apm.app.*,-metrics-apm.app.loadtest_api*",
+              "time_field": "@timestamp"
+            },
+            "x": {
+              "operation": "date_histogram",
+              "field": "@timestamp",
+              "suggested_interval": "5s",
+              "include_empty_rows": true
+            },
+            "y": [
+              {
+                "operation": "percentile",
+                "field": "http.server.request.duration",
+                "percentile": 99,
+                "filter": {
+                  "expression": "service.name: identity-api",
+                  "language": "kql"
+                },
+                "label": "identity-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 3,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#61a2ff"
+                }
+              },
+              {
+                "operation": "percentile",
+                "field": "http.server.request.duration",
+                "percentile": 99,
+                "filter": {
+                  "expression": "service.name: manufacturer-api",
+                  "language": "kql"
+                },
+                "label": "manufacturer-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 3,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#16c5c0"
+                }
+              },
+              {
+                "operation": "percentile",
+                "field": "http.server.request.duration",
+                "percentile": 99,
+                "filter": {
+                  "expression": "service.name: agency-api",
+                  "language": "kql"
+                },
+                "label": "agency-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 3,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#f6726a"
+                }
+              },
+              {
+                "operation": "percentile",
+                "field": "http.server.request.duration",
+                "percentile": 99,
+                "filter": {
+                  "expression": "service.name: sync-api",
+                  "language": "kql"
+                },
+                "label": "sync-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 3,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#eaae01"
+                }
+              },
+              {
+                "operation": "percentile",
+                "field": "http.server.request.duration",
+                "percentile": 99,
+                "filter": {
+                  "expression": "service.name: sales-api",
+                  "language": "kql"
+                },
+                "label": "sales-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 3,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#ee72a6"
+                }
+              },
+              {
+                "operation": "percentile",
+                "field": "http.server.request.duration",
+                "percentile": 99,
+                "filter": {
+                  "expression": "service.name: payment-api",
+                  "language": "kql"
+                },
+                "label": "payment-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 3,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b5e5f2"
+                }
+              }
+            ]
+          }
+        ],
+        "legend": {
+          "visibility": "visible",
+          "position": "right",
+          "placement": "outside",
+          "size": "l",
+          "layout": {
+            "type": "grid",
+            "truncate": {
+              "enabled": false
+            }
+          }
+        },
+        "axis": {
+          "x": {
+            "title": {
+              "visible": false
+            }
+          },
+          "y": {
+            "title": {
+              "visible": false
+            }
+          }
+        },
+        "styling": {
+          "fitting": {
+            "type": "none"
+          },
+          "interpolation": "linear",
+          "points": {
+            "visibility": "auto"
+          }
+        }
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 12
+      },
+      "config": {
+        "type": "xy",
+        "title": "CPU used, of the limit",
+        "description": "100% is the hardware limit at that moment. A service without a limit is not shown.",
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "data_view_spec",
+              "index_pattern": "metrics-hardware*",
+              "time_field": "@timestamp"
+            },
+            "x": {
+              "operation": "date_histogram",
+              "field": "@timestamp",
+              "suggested_interval": "5s",
+              "include_empty_rows": true
+            },
+            "y": [
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: identity-api')/10000000/average(container.cpu.limit, kql='service.name: identity-api')",
+                "label": "identity-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#61a2ff"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: manufacturer-api')/10000000/average(container.cpu.limit, kql='service.name: manufacturer-api')",
+                "label": "manufacturer-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#16c5c0"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: agency-api')/10000000/average(container.cpu.limit, kql='service.name: agency-api')",
+                "label": "agency-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#f6726a"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: sync-api')/10000000/average(container.cpu.limit, kql='service.name: sync-api')",
+                "label": "sync-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#eaae01"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: sales-api')/10000000/average(container.cpu.limit, kql='service.name: sales-api')",
+                "label": "sales-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#ee72a6"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: payment-api')/10000000/average(container.cpu.limit, kql='service.name: payment-api')",
+                "label": "payment-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b5e5f2"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: manufacturer-database')/10000000/average(container.cpu.limit, kql='service.name: manufacturer-database')",
+                "label": "manufacturer-database",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#0b8f8a"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: agency-database')/10000000/average(container.cpu.limit, kql='service.name: agency-database')",
+                "label": "agency-database",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#a83b34"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: load-generator')/10000000/average(container.cpu.limit, kql='service.name: load-generator')",
+                "label": "load-generator",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b084f5"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: monitoring')/10000000/average(container.cpu.limit, kql='service.name: monitoring')",
+                "label": "monitoring",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#98a2b3"
+                }
+              }
+            ]
+          }
+        ],
+        "legend": {
+          "visibility": "visible",
+          "position": "right",
+          "placement": "outside",
+          "size": "l",
+          "layout": {
+            "type": "grid",
+            "truncate": {
+              "enabled": false
+            }
+          }
+        },
+        "axis": {
+          "x": {
+            "title": {
+              "visible": false
+            }
+          },
+          "y": {
+            "title": {
+              "visible": false
+            }
+          }
+        },
+        "styling": {
+          "fitting": {
+            "type": "none"
+          },
+          "interpolation": "linear",
+          "points": {
+            "visibility": "auto"
+          }
+        }
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 24,
+        "y": 32,
+        "w": 24,
+        "h": 12
+      },
+      "config": {
+        "type": "xy",
+        "title": "CPUs used",
+        "description": "1 is one full CPU.",
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "data_view_spec",
+              "index_pattern": "metrics-hardware*",
+              "time_field": "@timestamp"
+            },
+            "x": {
+              "operation": "date_histogram",
+              "field": "@timestamp",
+              "suggested_interval": "5s",
+              "include_empty_rows": true
+            },
+            "y": [
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: identity-api')/1000000000",
+                "label": "identity-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 2
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#61a2ff"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: manufacturer-api')/1000000000",
+                "label": "manufacturer-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 2
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#16c5c0"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: agency-api')/1000000000",
+                "label": "agency-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 2
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#f6726a"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: sync-api')/1000000000",
+                "label": "sync-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 2
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#eaae01"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: sales-api')/1000000000",
+                "label": "sales-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 2
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#ee72a6"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: payment-api')/1000000000",
+                "label": "payment-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 2
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b5e5f2"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: manufacturer-database')/1000000000",
+                "label": "manufacturer-database",
+                "format": {
+                  "type": "number",
+                  "decimals": 2
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#0b8f8a"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: agency-database')/1000000000",
+                "label": "agency-database",
+                "format": {
+                  "type": "number",
+                  "decimals": 2
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#a83b34"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: load-generator')/1000000000",
+                "label": "load-generator",
+                "format": {
+                  "type": "number",
+                  "decimals": 2
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b084f5"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.usage.total, kql='service.name: monitoring')/1000000000",
+                "label": "monitoring",
+                "format": {
+                  "type": "number",
+                  "decimals": 2
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#98a2b3"
+                }
+              }
+            ]
+          }
+        ],
+        "legend": {
+          "visibility": "visible",
+          "position": "right",
+          "placement": "outside",
+          "size": "l",
+          "layout": {
+            "type": "grid",
+            "truncate": {
+              "enabled": false
+            }
+          }
+        },
+        "axis": {
+          "x": {
+            "title": {
+              "visible": false
+            }
+          },
+          "y": {
+            "title": {
+              "visible": false
+            }
+          }
+        },
+        "styling": {
+          "fitting": {
+            "type": "none"
+          },
+          "interpolation": "linear",
+          "points": {
+            "visibility": "auto"
+          }
+        }
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 0,
+        "y": 44,
+        "w": 48,
+        "h": 12
+      },
+      "config": {
+        "type": "xy",
+        "title": "CPU held back by the limit",
+        "description": "Seconds of waiting per second, all threads added up. Above 0: the service wanted more CPU than its limit.",
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "data_view_spec",
+              "index_pattern": "metrics-hardware*",
+              "time_field": "@timestamp"
+            },
+            "x": {
+              "operation": "date_histogram",
+              "field": "@timestamp",
+              "suggested_interval": "5s",
+              "include_empty_rows": true
+            },
+            "y": [
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.throttling_data.throttled_time, kql='service.name: identity-api')/1000000000",
+                "label": "identity-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 2,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#61a2ff"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.throttling_data.throttled_time, kql='service.name: manufacturer-api')/1000000000",
+                "label": "manufacturer-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 2,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#16c5c0"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.throttling_data.throttled_time, kql='service.name: agency-api')/1000000000",
+                "label": "agency-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 2,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#f6726a"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.throttling_data.throttled_time, kql='service.name: sync-api')/1000000000",
+                "label": "sync-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 2,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#eaae01"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.throttling_data.throttled_time, kql='service.name: sales-api')/1000000000",
+                "label": "sales-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 2,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#ee72a6"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.throttling_data.throttled_time, kql='service.name: payment-api')/1000000000",
+                "label": "payment-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 2,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b5e5f2"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.throttling_data.throttled_time, kql='service.name: manufacturer-database')/1000000000",
+                "label": "manufacturer-database",
+                "format": {
+                  "type": "number",
+                  "decimals": 2,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#0b8f8a"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.throttling_data.throttled_time, kql='service.name: agency-database')/1000000000",
+                "label": "agency-database",
+                "format": {
+                  "type": "number",
+                  "decimals": 2,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#a83b34"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.throttling_data.throttled_time, kql='service.name: load-generator')/1000000000",
+                "label": "load-generator",
+                "format": {
+                  "type": "number",
+                  "decimals": 2,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b084f5"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.cpu.throttling_data.throttled_time, kql='service.name: monitoring')/1000000000",
+                "label": "monitoring",
+                "format": {
+                  "type": "number",
+                  "decimals": 2,
+                  "suffix": " s"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#98a2b3"
+                }
+              }
+            ]
+          }
+        ],
+        "legend": {
+          "visibility": "visible",
+          "position": "right",
+          "placement": "outside",
+          "size": "l",
+          "layout": {
+            "type": "grid",
+            "truncate": {
+              "enabled": false
+            }
+          }
+        },
+        "axis": {
+          "x": {
+            "title": {
+              "visible": false
+            }
+          },
+          "y": {
+            "title": {
+              "visible": false
+            }
+          }
+        },
+        "styling": {
+          "fitting": {
+            "type": "none"
+          },
+          "interpolation": "linear",
+          "points": {
+            "visibility": "auto"
+          }
+        }
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 0,
+        "y": 56,
+        "w": 24,
+        "h": 12
+      },
+      "config": {
+        "type": "xy",
+        "title": "Memory used, of the limit",
+        "description": "Without the files the system keeps in spare memory. A service without a limit is not shown.",
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "data_view_spec",
+              "index_pattern": "metrics-hardware*",
+              "time_field": "@timestamp"
+            },
+            "x": {
+              "operation": "date_histogram",
+              "field": "@timestamp",
+              "suggested_interval": "5s",
+              "include_empty_rows": true
+            },
+            "y": [
+              {
+                "operation": "formula",
+                "formula": "100*average(container.memory.anon, kql='service.name: identity-api')/average(container.memory.usage.limit, kql='service.name: identity-api')",
+                "label": "identity-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#61a2ff"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "100*average(container.memory.anon, kql='service.name: manufacturer-api')/average(container.memory.usage.limit, kql='service.name: manufacturer-api')",
+                "label": "manufacturer-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#16c5c0"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "100*average(container.memory.anon, kql='service.name: agency-api')/average(container.memory.usage.limit, kql='service.name: agency-api')",
+                "label": "agency-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#f6726a"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "100*average(container.memory.anon, kql='service.name: sync-api')/average(container.memory.usage.limit, kql='service.name: sync-api')",
+                "label": "sync-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#eaae01"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "100*average(container.memory.anon, kql='service.name: sales-api')/average(container.memory.usage.limit, kql='service.name: sales-api')",
+                "label": "sales-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#ee72a6"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "100*average(container.memory.anon, kql='service.name: payment-api')/average(container.memory.usage.limit, kql='service.name: payment-api')",
+                "label": "payment-api",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b5e5f2"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "100*average(container.memory.anon, kql='service.name: manufacturer-database')/average(container.memory.usage.limit, kql='service.name: manufacturer-database')",
+                "label": "manufacturer-database",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#0b8f8a"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "100*average(container.memory.anon, kql='service.name: agency-database')/average(container.memory.usage.limit, kql='service.name: agency-database')",
+                "label": "agency-database",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#a83b34"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "100*average(container.memory.anon, kql='service.name: load-generator')/average(container.memory.usage.limit, kql='service.name: load-generator')",
+                "label": "load-generator",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b084f5"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "100*average(container.memory.anon, kql='service.name: monitoring')/average(container.memory.usage.limit, kql='service.name: monitoring')",
+                "label": "monitoring",
+                "format": {
+                  "type": "number",
+                  "decimals": 0,
+                  "suffix": "%"
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#98a2b3"
+                }
+              }
+            ]
+          }
+        ],
+        "legend": {
+          "visibility": "visible",
+          "position": "right",
+          "placement": "outside",
+          "size": "l",
+          "layout": {
+            "type": "grid",
+            "truncate": {
+              "enabled": false
+            }
+          }
+        },
+        "axis": {
+          "x": {
+            "title": {
+              "visible": false
+            }
+          },
+          "y": {
+            "title": {
+              "visible": false
+            }
+          }
+        },
+        "styling": {
+          "fitting": {
+            "type": "none"
+          },
+          "interpolation": "linear",
+          "points": {
+            "visibility": "auto"
+          }
+        }
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 24,
+        "y": 56,
+        "w": 24,
+        "h": 12
+      },
+      "config": {
+        "type": "xy",
+        "title": "Memory used",
+        "description": "Without the files the system keeps in spare memory.",
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "data_view_spec",
+              "index_pattern": "metrics-hardware*",
+              "time_field": "@timestamp"
+            },
+            "x": {
+              "operation": "date_histogram",
+              "field": "@timestamp",
+              "suggested_interval": "5s",
+              "include_empty_rows": true
+            },
+            "y": [
+              {
+                "operation": "formula",
+                "formula": "average(container.memory.anon, kql='service.name: identity-api')",
+                "label": "identity-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#61a2ff"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.memory.anon, kql='service.name: manufacturer-api')",
+                "label": "manufacturer-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#16c5c0"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.memory.anon, kql='service.name: agency-api')",
+                "label": "agency-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#f6726a"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.memory.anon, kql='service.name: sync-api')",
+                "label": "sync-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#eaae01"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.memory.anon, kql='service.name: sales-api')",
+                "label": "sales-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#ee72a6"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.memory.anon, kql='service.name: payment-api')",
+                "label": "payment-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b5e5f2"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.memory.anon, kql='service.name: manufacturer-database')",
+                "label": "manufacturer-database",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#0b8f8a"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.memory.anon, kql='service.name: agency-database')",
+                "label": "agency-database",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#a83b34"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.memory.anon, kql='service.name: load-generator')",
+                "label": "load-generator",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b084f5"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.memory.anon, kql='service.name: monitoring')",
+                "label": "monitoring",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#98a2b3"
+                }
+              }
+            ]
+          }
+        ],
+        "legend": {
+          "visibility": "visible",
+          "position": "right",
+          "placement": "outside",
+          "size": "l",
+          "layout": {
+            "type": "grid",
+            "truncate": {
+              "enabled": false
+            }
+          }
+        },
+        "axis": {
+          "x": {
+            "title": {
+              "visible": false
+            }
+          },
+          "y": {
+            "title": {
+              "visible": false
+            }
+          }
+        },
+        "styling": {
+          "fitting": {
+            "type": "none"
+          },
+          "interpolation": "linear",
+          "points": {
+            "visibility": "auto"
+          }
+        }
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 0,
+        "y": 68,
+        "w": 24,
+        "h": 12
+      },
+      "config": {
+        "type": "xy",
+        "title": "Disk read per second",
+        "description": "All services share one disk, without a limit per service.",
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "data_view_spec",
+              "index_pattern": "metrics-hardware*",
+              "time_field": "@timestamp"
+            },
+            "x": {
+              "operation": "date_histogram",
+              "field": "@timestamp",
+              "suggested_interval": "5s",
+              "include_empty_rows": true
+            },
+            "y": [
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: identity-api and operation: read')",
+                "label": "identity-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#61a2ff"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: manufacturer-api and operation: read')",
+                "label": "manufacturer-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#16c5c0"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: agency-api and operation: read')",
+                "label": "agency-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#f6726a"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: sync-api and operation: read')",
+                "label": "sync-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#eaae01"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: sales-api and operation: read')",
+                "label": "sales-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#ee72a6"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: payment-api and operation: read')",
+                "label": "payment-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b5e5f2"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: manufacturer-database and operation: read')",
+                "label": "manufacturer-database",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#0b8f8a"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: agency-database and operation: read')",
+                "label": "agency-database",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#a83b34"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: load-generator and operation: read')",
+                "label": "load-generator",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b084f5"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: monitoring and operation: read')",
+                "label": "monitoring",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#98a2b3"
+                }
+              }
+            ]
+          }
+        ],
+        "legend": {
+          "visibility": "visible",
+          "position": "right",
+          "placement": "outside",
+          "size": "l",
+          "layout": {
+            "type": "grid",
+            "truncate": {
+              "enabled": false
+            }
+          }
+        },
+        "axis": {
+          "x": {
+            "title": {
+              "visible": false
+            }
+          },
+          "y": {
+            "title": {
+              "visible": false
+            }
+          }
+        },
+        "styling": {
+          "fitting": {
+            "type": "none"
+          },
+          "interpolation": "linear",
+          "points": {
+            "visibility": "auto"
+          }
+        }
+      }
+    },
+    {
+      "type": "vis",
+      "grid": {
+        "x": 24,
+        "y": 68,
+        "w": 24,
+        "h": 12
+      },
+      "config": {
+        "type": "xy",
+        "title": "Disk written per second",
+        "description": "All services share one disk, without a limit per service.",
+        "layers": [
+          {
+            "type": "line",
+            "data_source": {
+              "type": "data_view_spec",
+              "index_pattern": "metrics-hardware*",
+              "time_field": "@timestamp"
+            },
+            "x": {
+              "operation": "date_histogram",
+              "field": "@timestamp",
+              "suggested_interval": "5s",
+              "include_empty_rows": true
+            },
+            "y": [
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: identity-api and operation: write')",
+                "label": "identity-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#61a2ff"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: manufacturer-api and operation: write')",
+                "label": "manufacturer-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#16c5c0"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: agency-api and operation: write')",
+                "label": "agency-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#f6726a"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: sync-api and operation: write')",
+                "label": "sync-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#eaae01"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: sales-api and operation: write')",
+                "label": "sales-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#ee72a6"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: payment-api and operation: write')",
+                "label": "payment-api",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b5e5f2"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: manufacturer-database and operation: write')",
+                "label": "manufacturer-database",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#0b8f8a"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: agency-database and operation: write')",
+                "label": "agency-database",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#a83b34"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: load-generator and operation: write')",
+                "label": "load-generator",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#b084f5"
+                }
+              },
+              {
+                "operation": "formula",
+                "formula": "average(container.blockio.io_service_bytes_recursive, kql='service.name: monitoring and operation: write')",
+                "label": "monitoring",
+                "format": {
+                  "type": "bytes",
+                  "decimals": 1
+                },
+                "color": {
+                  "type": "static",
+                  "color": "#98a2b3"
+                }
+              }
+            ]
+          }
+        ],
+        "legend": {
+          "visibility": "visible",
+          "position": "right",
+          "placement": "outside",
+          "size": "l",
+          "layout": {
+            "type": "grid",
+            "truncate": {
+              "enabled": false
+            }
+          }
+        },
+        "axis": {
+          "x": {
+            "title": {
+              "visible": false
+            }
+          },
+          "y": {
+            "title": {
+              "visible": false
+            }
+          }
+        },
+        "styling": {
+          "fitting": {
+            "type": "none"
+          },
+          "interpolation": "linear",
+          "points": {
+            "visibility": "auto"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -6,7 +6,7 @@ ES=http://elasticsearch:9200
 AUTH="elastic:${ELASTIC_PASSWORD}"
 
 # Elasticsearch refuses passwords for native/built-in users shorter than 6 characters (HTTP 400).
-for name in KIBANA_SYSTEM_PASSWORD APM_WRITER_PASSWORD; do
+for name in KIBANA_SYSTEM_PASSWORD APM_WRITER_PASSWORD HARDWARE_WRITER_PASSWORD; do
   value=${!name}
   if (( ${#value} < 6 )); then
     echo "ERROR: $name in .env must be at least 6 characters (an Elasticsearch rule)." >&2
@@ -38,5 +38,21 @@ call PUT /_security/role/apm_writer '{
   ]
 }'
 call PUT /_security/user/apm_writer "{\"password\":\"$(json_escape "$APM_WRITER_PASSWORD")\",\"roles\":[\"apm_writer\"]}"
+
+echo "Creating the hardware_writer role and user (the hardware collector writes with it)"
+call PUT /_security/role/hardware_writer '{
+  "cluster": ["monitor"],
+  "indices": [{ "names": ["metrics-hardware*"], "privileges": ["auto_configure", "create_doc"] }]
+}'
+call PUT /_security/user/hardware_writer "{\"password\":\"$(json_escape "$HARDWARE_WRITER_PASSWORD")\",\"roles\":[\"hardware_writer\"]}"
+
+# @BR-hardware-view-017 @ADR-hardware-view-008 — Elastic's own defaults are 10 days, 90 days, or never.
+# Applies to data streams created after this, so it has to run before the first data arrives.
+echo "Keeping logs, metrics and traces for 7 days"
+for type in logs metrics traces; do
+  call PUT "/_component_template/$type@custom" '{
+    "template": { "settings": { "index.lifecycle.prefer_ilm": false }, "lifecycle": { "data_retention": "7d" } }
+  }'
+done
 
 echo "Setup done"

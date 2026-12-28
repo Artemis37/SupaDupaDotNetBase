@@ -1,0 +1,101 @@
+# Reads CPU, memory and disk of this project's containers from Docker and writes them straight to Elasticsearch, as the
+# data stream metrics-hardware.otel-default. The field names and units are in ../README.md.
+receivers:
+  docker_stats:
+    endpoint: unix:///var/run/docker.sock
+    # @BR-hardware-view-009 @ADR-hardware-view-004 — the charts show steps of 5 seconds. Measuring more often makes sure
+    # that every step has a number, even if one comes late.
+    collection_interval: 2s
+    initial_delay: 0s
+    # A container that is being replaced answers late, and all others wait for it.
+    timeout: 2s
+    metrics:
+      container.cpu.limit: { enabled: true }
+      container.cpu.throttling_data.throttled_time: { enabled: true }
+      container.memory.anon: { enabled: true }
+      container.memory.usage.limit: { enabled: true }
+      # On by default and not used.
+      container.cpu.usage.kernelmode: { enabled: false }
+      container.cpu.usage.usermode: { enabled: false }
+      container.cpu.utilization: { enabled: false }
+      container.memory.file: { enabled: false }
+      container.memory.percent: { enabled: false }
+      container.memory.usage.total: { enabled: false }
+      container.network.io.usage.rx_bytes: { enabled: false }
+      container.network.io.usage.rx_dropped: { enabled: false }
+      container.network.io.usage.tx_bytes: { enabled: false }
+      container.network.io.usage.tx_dropped: { enabled: false }
+
+processors:
+  # @BR-hardware-view-006 — the services of this project, under the names the APIs use themselves.
+  transform/service:
+    metric_statements:
+      - context: resource
+        statements:
+          - set(resource.attributes["service.name"], ExtractPatterns(resource.attributes["container.name"], "^supadupa-(?:manufacturer|agency)-(?P<name>[a-z]+)-1$")["name"]) where IsMatch(resource.attributes["container.name"], "^supadupa-(manufacturer|agency)-(identity|manufacturer|agency|sync|sales|payment)-1$")
+          - set(resource.attributes["service.name"], Concat([resource.attributes["service.name"], "api"], "-")) where resource.attributes["service.name"] != nil
+          - set(resource.attributes["service.name"], "manufacturer-database") where resource.attributes["container.name"] == "supadupa-manufacturer-sql-manufacturer-1"
+          - set(resource.attributes["service.name"], "agency-database") where resource.attributes["container.name"] == "supadupa-agency-sql-agency-1"
+          - set(resource.attributes["service.name"], "load-generator") where resource.attributes["container.name"] == "supadupa-load-generator"
+          - set(resource.attributes["service.name"], "monitoring") where IsMatch(resource.attributes["container.name"], "^supadupa-observability-")
+
+  filter/ours:
+    metrics:
+      metric:
+        - resource.attributes["service.name"] == nil
+      datapoint:
+        # @BR-hardware-view-007 — without a limit, Docker reports all the memory it has, which is hardly ever a whole number of
+        # MB, or 0 while a container starts or stops.
+        - metric.name == "container.memory.usage.limit" and (datapoint.value_int == 0 or datapoint.value_int / 1048576 * 1048576 != datapoint.value_int)
+
+  # Docker counts from the start of a container, Kibana needs "per second". The first value is only the starting point:
+  # without "drop" it would show as a huge peak. A replaced container has a new id, so its count starts over (no negative
+  # numbers).
+  cumulative_to_delta:
+    initial_value: drop
+  delta_to_rate:
+    metrics:
+      - container.cpu.usage.total
+      - container.cpu.throttling_data.throttled_time
+      - container.blockio.io_service_bytes_recursive
+
+  # @BR-hardware-view-010 @ADR-hardware-view-003 — one series per service, whatever its containers are called. Adds up
+  # the monitoring's containers, and the disks of one container.
+  transform/one-name:
+    metric_statements:
+      - context: resource
+        statements:
+          - keep_keys(resource.attributes, ["service.name"])
+          - set(resource.attributes["data_stream.dataset"], "hardware")
+  groupbyattrs: {}
+  transform/sum:
+    metric_statements:
+      - context: datapoint
+        statements:
+          - keep_keys(datapoint.attributes, ["operation"])
+          - set(datapoint.start_time_unix_nano, 0)
+      - context: metric
+        statements:
+          - aggregate_on_attributes("sum")
+
+exporters:
+  elasticsearch:
+    endpoints: ["http://elasticsearch:9200"]
+    user: hardware_writer
+    password: ${env:HARDWARE_WRITER_PASSWORD}
+
+service:
+  telemetry:
+    metrics: { level: none }
+  pipelines:
+    metrics:
+      receivers: [docker_stats]
+      processors:
+        - transform/service
+        - filter/ours
+        - cumulative_to_delta
+        - delta_to_rate
+        - transform/one-name
+        - groupbyattrs
+        - transform/sum
+      exporters: [elasticsearch]

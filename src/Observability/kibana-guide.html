@@ -187,10 +187,10 @@
      The screenshots come from this project's own monitoring stack (<code>src/Observability</code>, Kibana 9.5).
      Each screenshot has numbered markers that match the numbered notes beside it. Click a screenshot to enlarge it.</p>
   <div class="quick">
-    <div><b>Open Kibana</b><span><a href="http://localhost:5601">http://localhost:5601</a>. User <code>elastic</code>, password <code>ELASTIC_PASSWORD</code> in <code>src/Observability/.env</code>.</span></div>
-    <div><b>Services</b><span><code>identity-api</code>, <code>manufacturer-api</code>, <code>agency-api</code> (the <code>service.name</code> field).</span></div>
+    <div><b>Open Kibana</b><span><a href="http://localhost:15601">http://localhost:15601</a>. User <code>elastic</code>, password <code>ELASTIC_PASSWORD</code> in <code>src/Observability/.env</code>.</span></div>
+    <div><b>Services</b><span><code>identity-api</code>, <code>manufacturer-api</code>, <code>agency-api</code>, <code>sync-api</code>, <code>sales-api</code>, <code>payment-api</code> (the <code>service.name</code> field).</span></div>
     <div><b>Where data lives</b><span>Logs <code>logs-apm*</code>, traces <code>traces-apm*</code>, metrics <code>metrics-apm.app.*</code>.</span></div>
-    <div><b>No data?</b><span>Widen the time range first. Metrics arrive every 60 s; logs and traces within a few seconds.</span></div>
+    <div><b>No data?</b><span>Widen the time range first. Everything arrives within about 15 seconds.</span></div>
   </div>
 </header>
 
@@ -276,7 +276,7 @@ not service.name : "identity-api"</code></pre>
       <li>Click the <b>expand</b> icon at the start of a row to open the document on the right.</li>
       <li><b>Search fields</b>: type part of a field name (here <code>trace</code>) instead of scrolling through all fields.</li>
       <li><b><code>trace.id</code></b>: the request this log belongs to. Copy it to see the whole request in APM: open
-          <code>http://localhost:5601/app/apm/link-to/trace/&lt;trace.id&gt;</code>, or search <code>trace.id : "…"</code> in Discover to get its other log lines.</li>
+          <code>http://localhost:15601/app/apm/link-to/trace/&lt;trace.id&gt;</code>, or search <code>trace.id : "…"</code> in Discover to get its other log lines.</li>
       <li><b>JSON</b>: the raw document, including fields with no value.</li>
     </ol>
     <p>Hover a value in the table to get <b>Filter for value</b> (+) and <b>Filter out value</b> (−) buttons. They add a filter without typing a query.</p>
@@ -414,7 +414,7 @@ error charts from them.</p>
 </section>
 
 <h2 class="part">Metrics</h2>
-<p class="part-intro">The APIs export .NET runtime and HTTP server metrics (memory, GC, thread pool, active requests…) every 60 seconds into <code>metrics-apm.app.*</code>.
+<p class="part-intro">The APIs export .NET runtime and HTTP server metrics (memory, GC, thread pool, active requests…) every 5 seconds into <code>metrics-apm.app.*</code>.
 The easiest way to chart them is ES&#124;QL in Discover.</p>
 
 <section class="step" id="metrics">
@@ -452,7 +452,7 @@ The easiest way to chart them is ES&#124;QL in Discover.</p>
   <tr><td>Know which endpoint is slow</td><td>APM → Service inventory → service → <b>Transactions</b>, sort by latency, Metric = 95th percentile</td></tr>
   <tr><td>See why one request was slow</td><td>Open the endpoint → <b>Trace sample</b> → <b>View full trace</b> (waterfall)</td></tr>
   <tr><td>Get all logs of one request</td><td>Trace sample → <b>Logs</b> tab, or Discover: <code>trace.id : "&lt;id&gt;"</code></td></tr>
-  <tr><td>Go from a log line to its trace</td><td><code>http://localhost:5601/app/apm/link-to/trace/&lt;trace.id&gt;</code></td></tr>
+  <tr><td>Go from a log line to its trace</td><td><code>http://localhost:15601/app/apm/link-to/trace/&lt;trace.id&gt;</code></td></tr>
   <tr><td>Check SQL time</td><td>APM → service → <b>Dependencies</b> → <code>microsoft.sql_server</code></td></tr>
   <tr><td>Chart memory, GC, thread pool</td><td>Discover in ES&#124;QL mode on <code>metrics-apm.app.*</code> (step 14)</td></tr>
   <tr><td>Watch a load test live</td><td>APM Service inventory, time range <b>Last 15 minutes</b>, auto-refresh 10 s</td></tr>

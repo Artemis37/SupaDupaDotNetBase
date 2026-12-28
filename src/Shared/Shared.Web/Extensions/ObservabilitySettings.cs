@@ -8,7 +8,7 @@ public sealed class ObservabilitySettings
     public const string SectionName = "Observability";
 
     /// <summary>
-    /// OTLP gRPC endpoint of the OpenTelemetry Collector, e.g. <c>http://localhost:4317</c>.
+    /// OTLP gRPC endpoint of the OpenTelemetry Collector, e.g. <c>http://localhost:14317</c>.
     /// Empty means nothing is exported: logs only go to the console and tracing/metrics are off.
     /// </summary>
     public string? OtlpEndpoint { get; set; }

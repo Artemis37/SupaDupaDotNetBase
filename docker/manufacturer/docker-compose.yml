@@ -17,7 +17,7 @@
 #   DB_SERVER (sql-manufacturer), DB_USER (sa), DB_PASSWORD (Password@1),
 #   SQL_CPUS (2), SQL_MEMORY (2g, the minimum SQL Server accepts),
 #   ADMIN_USERNAME / ADMIN_PASSWORD (the Lab page login),
-#   JWT_SECRET_KEY (use the same one in both stacks), ASPNETCORE_ENVIRONMENT, OTLP_ENDPOINT (http://host.docker.internal:4317)
+#   JWT_SECRET_KEY (use the same one in both stacks), ASPNETCORE_ENVIRONMENT, OTLP_ENDPOINT (http://host.docker.internal:14317)
 #
 # Centralized logs, traces and metrics: start the monitoring stack too (see src/Observability/README.md). The APIs
 # keep working without it.
@@ -40,8 +40,8 @@ x-common-env: &common-env
   Jwt__ExpirationMinutes: "60"
   Cors__AllowedOrigins__0: "*"
   # Logs, traces and metrics go to the OpenTelemetry Collector of the monitoring stack (src/Observability), which
-  # publishes OTLP gRPC on the host's port 4317. Set OTLP_ENDPOINT to empty to turn exporting off.
-  Observability__OtlpEndpoint: ${OTLP_ENDPOINT-http://host.docker.internal:4317}
+  # publishes OTLP gRPC on the host's port 14317. Set OTLP_ENDPOINT to empty to turn exporting off.
+  Observability__OtlpEndpoint: ${OTLP_ENDPOINT-http://host.docker.internal:14317}
 
 x-sql-server: &sql-server
   image: mcr.microsoft.com/mssql/server:2022-latest

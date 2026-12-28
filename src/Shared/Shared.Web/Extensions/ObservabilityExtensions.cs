@@ -24,6 +24,14 @@ public static class ObservabilityExtensions
     private const string ConsoleTemplate =
         "[{Timestamp:HH:mm:ss} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}";
 
+    /// <summary>
+    /// @ADR-hardware-view-005 — response times are counted in groups, from 1 ms to 5 minutes, each 5% wider than the one
+    /// before. The standard groups end at 10 seconds, so a slower request would have no real number. APM Server doesn't
+    /// store exponential histograms, which would do this by themselves.
+    /// </summary>
+    private static readonly double[] ResponseTimeGroups =
+        [.. Enumerable.Range(0, 260).Select(i => 0.001 * Math.Pow(1.05, i))];
+
     public static WebApplicationBuilder AddObservability(this WebApplicationBuilder builder)
     {
         var settings = builder.Configuration.GetSection(ObservabilitySettings.SectionName).Get<ObservabilitySettings>()
@@ -87,12 +95,15 @@ public static class ObservabilityExtensions
                 .AddAspNetCoreInstrumentation()
                 .AddHttpClientInstrumentation()
                 .AddRuntimeInstrumentation()
+                .AddView("http.server.request.duration", new ExplicitBucketHistogramConfiguration { Boundaries = ResponseTimeGroups })
                 .AddOtlpExporter((exporter, reader) =>
                 {
                     exporter.Endpoint = otlpEndpoint;
                     exporter.Protocol = OtlpExportProtocol.Grpc;
                     // Elastic APM Server stores delta counters/histograms as-is; cumulative ones would need converting.
                     reader.TemporalityPreference = MetricReaderTemporalityPreference.Delta;
+                    // The default, 60 seconds, is as long as a whole load test.
+                    reader.PeriodicExportingMetricReaderOptions.ExportIntervalMilliseconds = 5000;
                 }));
 
         return builder;
