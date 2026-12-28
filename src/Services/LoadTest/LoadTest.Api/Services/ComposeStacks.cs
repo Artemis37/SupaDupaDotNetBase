@@ -35,7 +35,11 @@ public sealed class ComposeStacks : IStacks
         var maximum = _maximum ??= await ReadMaximumAsync();
 
         // Exits with 1 when a container doesn't exist, but still prints the ones that do.
-        var inspect = await _docker.RunAsync(["inspect", .. StackService.All.Select(s => s.ContainerName)]);
+        var inspect = await _docker.RunAsync(["container", "inspect", .. StackService.All.Select(s => s.ContainerName)]);
+        if (inspect.ExitCode != 0 && !inspect.Errors.Contains("no such container", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DockerException($"Docker: {inspect.LastErrorLine}");
+        }
         using var json = JsonDocument.Parse(string.IsNullOrWhiteSpace(inspect.Output) ? "[]" : inspect.Output);
         var containers = json.RootElement.EnumerateArray().ToDictionary(c => c.GetProperty("Name").GetString()!.TrimStart('/'));
 

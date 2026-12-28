@@ -42,6 +42,12 @@ To stop a service, name its stack: `docker compose -f docker/agency/docker-compo
 | 17 | Vehicles are bought in Manufacturer but never reach the agency's stock if Agency fails to save them (`TODO` in `ImportVehiclesCommand.cs`) | Stop `sql-agency` during an import |
 | 21 | Two imports at the same moment that both bring in a new model collide when Agency saves its copy. One fails with a 500, and its vehicle is then lost as in problem 17. | Run a load test: the few failed `import` requests, and `PK_VehicleModels` in the log of `agency` |
 
+## Load tests (LoadTest → Docker)
+
+| # | Problem | How to see it |
+|---|---------|---------------|
+| 22 | LoadTest waits for Docker without a time limit. If one command hangs, nobody can start or stop a load test or change the mode until LoadTest restarts. | Read `DockerCli.cs`. It needs a Docker that hangs |
+
 ## Security shortcut
 
 | # | Problem |

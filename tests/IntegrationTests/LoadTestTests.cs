@@ -157,6 +157,65 @@ public class LoadTestTests
         Assert.That((await WaitForAsync(t => !t.IsActive)).Status, Is.EqualTo(LoadTestStatus.Failed));
     }
 
+    // @BR-admin-load-test-019
+    [Test]
+    public async Task A_running_test_goes_on_after_a_restart()
+    {
+        var started = await StartAsync(100, 5);
+        _platform.LoadGenerator.Report(sent: 100);
+        await WaitForAsync(t => t.Sent == 100);
+
+        await _platform.RestartLoadTestApiAsync();
+        _api = _platform.LoadTests(_api.Token);
+        _platform.LoadGenerator.Report(sent: 200);
+
+        var test = await WaitForAsync(t => t.Sent == 200);
+        Assert.That(test.Id, Is.EqualTo(started.Id));
+        Assert.That(test.Status, Is.EqualTo(LoadTestStatus.Running));
+    }
+
+    // @BR-admin-load-test-018
+    [Test]
+    public async Task A_test_can_be_stopped_while_it_prepares()
+    {
+        var started = await StartAsync(100, 5);
+
+        await _api.PostAsync<LoadTestRecord>($"api/load-tests/{started.Id}/stop", new { });
+
+        var test = await WaitForAsync(t => !t.IsActive);
+        Assert.That(test.Status, Is.EqualTo(LoadTestStatus.Stopped));
+        Assert.That(test.Sent, Is.Zero);
+    }
+
+    // @BR-admin-load-test-023 — LoadTest was down when the load generator crashed, and came back much later.
+    [Test]
+    public async Task A_crash_noticed_late_keeps_its_own_time_and_reason()
+    {
+        var started = await StartAsync(100, 5);
+        var store = (LoadTestStore)_platform.LoadTestApi.Services.GetService(typeof(LoadTestStore))!;
+        var begin = DateTime.UtcNow.AddHours(-1);
+        store.Update(started with { StartedAt = begin });
+        _platform.LoadGenerator.End(137, problem: "The load generator ran out of memory.", endedAt: begin.AddMinutes(2));
+
+        var test = await WaitForAsync(t => !t.IsActive);
+        Assert.That(test.Reason, Is.EqualTo("The load generator ran out of memory."));
+        Assert.That(test.EndedAt, Is.EqualTo(begin.AddMinutes(2)).Within(TimeSpan.FromSeconds(1)));
+    }
+
+    [Test]
+    public async Task A_result_that_cannot_be_read_does_not_stop_the_service()
+    {
+        await StartAsync(100, 1);
+        _platform.LoadGenerator.End(0, Result);
+        await WaitForAsync(t => !t.IsActive);
+        File.WriteAllText(Path.Combine(_platform.LoadTestData, "99.json"), "");
+
+        await _platform.RestartLoadTestApiAsync();
+        _api = _platform.LoadTests(_api.Token);
+
+        Assert.That((await LatestAsync()).Id, Is.EqualTo(1));
+    }
+
     [Test]
     public async Task A_load_generator_that_cannot_start_fails_the_test()
     {

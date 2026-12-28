@@ -20,6 +20,7 @@ const POLL_MS = 3000;
 export class LabPage {
   private readonly api = inject(ApiService);
   private readonly session = inject(SessionService);
+  protected readonly isAdmin = computed(() => this.session.active()?.role === 'Admin');
 
   protected readonly tab = signal<'admin' | 'load' | 'sales'>('admin');
 

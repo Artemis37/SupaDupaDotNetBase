@@ -1,6 +1,10 @@
 using System.Net;
 using IntegrationTests.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Shared.Application.Models;
+using Shared.Application.Security;
+using Shared.Web.Security;
 using Sync.Api.Controllers;
 using Sync.Api.Data;
 
@@ -31,6 +35,24 @@ public class SyncTests
         Assert.That(copies.Data.Items.Select(v => v.Id), Is.EqualTo(stock.VehicleIds));
         Assert.That(copies.Data.Items[3].Color, Is.EqualTo("Purple"));
         Assert.That(copies.Data.Items[0].ManufacturerName, Is.EqualTo("Acme Motors"));
+    }
+
+    /// <summary>LoadTest reads the status this way. Controlling the sync stays with the admin.</summary>
+    [Test]
+    public async Task A_service_can_read_the_status_but_not_control_the_sync()
+    {
+        await using var platform = new TestPlatform();
+        var jwt = platform.SyncApi.Services.GetRequiredService<IOptions<JwtSettings>>();
+        using var service = new HttpClient(new ServiceTokenHandler(jwt) { InnerHandler = platform.SyncApi.Server.CreateHandler() })
+        {
+            BaseAddress = new Uri("http://sync.test")
+        };
+
+        Assert.That((await service.GetAsync("api/sync")).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        foreach (var action in new[] { "run", "start", "stop" })
+        {
+            Assert.That((await service.PostAsync($"api/sync/{action}", null)).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden), action);
+        }
     }
 
     [Test]

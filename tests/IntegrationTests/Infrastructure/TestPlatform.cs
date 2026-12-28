@@ -117,6 +117,7 @@ public sealed class TestPlatform : IAsyncDisposable
     public ServiceFactory<LoadTest.Api.Controllers.LoadTestsController> LoadTestApi { get; private set; }
     public ManufacturerOutage ManufacturerOutage { get; } = new();
     public FakeStacks Stacks { get; } = new();
+    public string LoadTestData => _loadTestData;
     public FakeLoadGenerator LoadGenerator { get; } = new();
 
     public ApiClient Identity(string? token = null) => new(IdentityApi.CreateClient(), token);

@@ -12,7 +12,7 @@ public sealed record GeneratorResult(long Sent, long Failed, long DroppedIterati
 /// The load generator of one test. While it runs, <see cref="Live"/> is null until the first request was sent.
 /// Once it ended, <see cref="ExitCode"/> says how, and <see cref="Result"/> is null if it couldn't write one.
 /// </summary>
-public sealed record GeneratorState(bool Running, LiveNumbers? Live = null, int ExitCode = 0, GeneratorResult? Result = null, string? Problem = null);
+public sealed record GeneratorState(bool Running, LiveNumbers? Live = null, int ExitCode = 0, GeneratorResult? Result = null, string? Problem = null, DateTime? EndedAt = null);
 
 public interface ILoadGenerator
 {
@@ -116,11 +116,16 @@ public sealed class K6Container : ILoadGenerator
 
         var logs = await _docker.RunAsync(["logs", "--tail", "50", Name]);
         var lastErrors = logs.Errors.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).TakeLast(3);
+        var exitCode = state.GetProperty("ExitCode").GetInt32();
         return new GeneratorState(
             false,
-            ExitCode: state.GetProperty("ExitCode").GetInt32(),
+            ExitCode: exitCode,
             Result: ParseResult(logs.Output),
-            Problem: state.GetProperty("OOMKilled").GetBoolean() ? "The load generator ran out of memory." : string.Join(" ", lastErrors));
+            // The log may only show failed requests, so the code always comes first.
+            Problem: state.GetProperty("OOMKilled").GetBoolean()
+                ? "The load generator ran out of memory."
+                : $"The load generator stopped with code {exitCode}. {string.Join(" ", lastErrors)}".TrimEnd(),
+            EndedAt: state.GetProperty("FinishedAt").GetDateTime());
     }
 
     public async Task StopAsync()
@@ -130,9 +135,13 @@ public sealed class K6Container : ILoadGenerator
             using var response = await _k6.PatchAsJsonAsync("v1/status", new { data = new { type = "status", id = "default", attributes = new { stopped = true } } });
             response.EnsureSuccessStatusCode();
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        catch (HttpRequestException)
         {
             await ForceStopAsync();
+        }
+        catch (TaskCanceledException)
+        {
+            // Busy: it may have accepted the stop. If not, the monitor stops it by force a few seconds later.
         }
     }
 

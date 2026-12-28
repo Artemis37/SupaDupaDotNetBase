@@ -50,17 +50,21 @@ export class LoadTestsComponent {
   protected readonly opened = computed(() => this.results().find((t) => t.id === this.openResult()) ?? null);
   protected form = { targetRate: 50, durationMinutes: 5 };
 
+  /** Counts the requests, so an older answer never replaces a newer one. */
+  private loads = 0;
+
   constructor() {
     void this.load();
     const timer = setInterval(() => {
-      if (!document.hidden) void this.load();
+      if (!document.hidden && !this.loadAction.busy()) void this.load();
     }, POLL_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
   async load(): Promise<void> {
+    const load = ++this.loads;
     const overview = await this.loadAction.run(() => this.api.getLoadTests());
-    if (overview) this.overview.set(overview);
+    if (overview && load === this.loads) this.overview.set(overview);
   }
 
   async setMode(enabled: boolean): Promise<void> {
@@ -79,8 +83,10 @@ export class LoadTestsComponent {
       const before = current.find((c) => c.name === limit.name);
       return before?.cpus !== limit.cpus || before?.memoryMb !== limit.memoryMb;
     });
-    if (changed.length > 0) {
-      await this.limitsAction.run(() => this.api.setHardwareLimits(changed));
+    // While something is wrong, the same limits can be applied again.
+    const limits = this.mode()?.state === 'Incomplete' ? (this.draft() ?? []) : changed;
+    if (limits.length > 0) {
+      await this.limitsAction.run(() => this.api.setHardwareLimits(limits));
       if (this.limitsAction.error()) return;
     }
     this.draft.set(null);

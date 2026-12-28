@@ -14,14 +14,22 @@ public sealed class LoadTestStore
     private readonly string _folder;
     private readonly SortedDictionary<int, LoadTestRecord> _tests = new();
 
-    public LoadTestStore(IOptions<LoadTestOptions> options)
+    public LoadTestStore(IOptions<LoadTestOptions> options, ILogger<LoadTestStore> logger)
     {
         _folder = options.Value.DataPath;
         Directory.CreateDirectory(_folder);
         foreach (var file in Directory.GetFiles(_folder, "*.json"))
         {
-            var test = JsonSerializer.Deserialize<LoadTestRecord>(File.ReadAllText(file), ServiceDefaultsExtensions.JsonOptions)!;
-            _tests[test.Id] = test;
+            try
+            {
+                var test = JsonSerializer.Deserialize<LoadTestRecord>(File.ReadAllText(file), ServiceDefaultsExtensions.JsonOptions)!;
+                _tests[test.Id] = test;
+            }
+            catch (JsonException ex)
+            {
+                // For example empty after a power cut. One lost result is better than a service that can't start.
+                logger.LogWarning(ex, "Skipped {File}: it can't be read", file);
+            }
         }
     }
 

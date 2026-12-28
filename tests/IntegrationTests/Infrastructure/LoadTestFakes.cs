@@ -29,6 +29,12 @@ public sealed class FakeStacks : IStacks
 
     public string? FailWith { get; set; }
 
+    /// <summary>Stops one container, as `docker stop` would.</summary>
+    public void Stop(string name) => _state = _state with
+    {
+        Services = _state.Services.Select(s => s.Service.Name == name ? s with { Running = false } : s).ToList()
+    };
+
     public int Changes { get; private set; }
 
     public void SilentIs(params string[] names) => Silent = [.. names];
@@ -107,8 +113,8 @@ public sealed class FakeLoadGenerator : ILoadGenerator
     public void Report(long sent, long failed = 0, long droppedIterations = 0) =>
         State = new GeneratorState(true, new LiveNumbers(sent, failed, droppedIterations));
 
-    public void End(int exitCode, GeneratorResult? result = null, string? problem = null) =>
-        State = new GeneratorState(false, ExitCode: exitCode, Result: result, Problem: problem);
+    public void End(int exitCode, GeneratorResult? result = null, string? problem = null, DateTime? endedAt = null) =>
+        State = new GeneratorState(false, ExitCode: exitCode, Result: result, Problem: problem, EndedAt: endedAt);
 }
 
 /// <summary>Answers 401 like a running API, or refuses the connection for the silent ones.</summary>

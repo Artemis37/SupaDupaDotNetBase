@@ -18,7 +18,11 @@ public class LoadTestModeTests
         Assert.That((await agency.GetAsync<OverviewDto>("api/load-tests")).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         Assert.That((await agency.PutAsync<object>("api/load-test-mode", new { enabled = true })).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         Assert.That((await agency.PutAsync<object>("api/load-test-mode/limits", Limit("agency", 2, 512))).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That((await agency.PostAsync<object>("api/load-tests", new { targetRate = 10, durationMinutes = 1 })).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That((await agency.PostAsync<object>("api/load-tests/1/stop", new { })).StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That((await platform.LoadTests().GetAsync<OverviewDto>("api/load-tests")).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         Assert.That(platform.Stacks.Changes, Is.Zero);
+        Assert.That(platform.LoadGenerator.Starts, Is.Zero);
     }
 
     // @BR-admin-load-test-002, @BR-admin-load-test-003, @BR-admin-load-test-009
@@ -56,8 +60,47 @@ public class LoadTestModeTests
         Assert.That(mode.State, Is.EqualTo(ModeState.Incomplete));
         Assert.That(mode.Problem, Does.Contain("Sales"));
 
+        await platform.RestartLoadTestApiAsync();
+        api = platform.LoadTests(api.Token);
+        Assert.That((await GetModeAsync(api)).State, Is.EqualTo(ModeState.Incomplete), "after LoadTest restarted");
+
         platform.Stacks.SilentIs();
+        Assert.That((await GetModeAsync(api)).State, Is.EqualTo(ModeState.On), "it answers after all");
+        Assert.That(platform.Stacks.Changes, Is.EqualTo(1), "without another restart");
+    }
+
+    // @BR-admin-load-test-002
+    [Test]
+    public async Task An_api_that_stays_silent_after_turning_off_is_named_but_the_mode_is_off()
+    {
+        await using var platform = new TestPlatform();
+        var api = platform.LoadTests(await platform.LoginAsAdminAsync());
         await SwitchAsync(api, true);
+        platform.Stacks.SilentIs("sales");
+
+        await api.PutAsync<object>("api/load-test-mode", new { enabled = false });
+
+        var mode = await WaitForChangeAsync(api);
+        Assert.That(mode.State, Is.EqualTo(ModeState.Off));
+        Assert.That(mode.Problem, Does.Contain("Sales"));
+        var limits = await api.PutAsync<object>("api/load-test-mode/limits", Limit("agency", 2, 512));
+        Assert.That(limits.StatusCode, Is.EqualTo(HttpStatusCode.Conflict), "changing a limit must not turn the mode on");
+    }
+
+    // @BR-admin-load-test-002
+    [TestCase("agency", "Agency")]
+    [TestCase("sql-agency", "Agency database")]
+    public async Task Load_test_mode_does_not_count_as_on_when_a_container_stops(string name, string displayName)
+    {
+        await using var platform = new TestPlatform();
+        var api = platform.LoadTests(await platform.LoginAsAdminAsync());
+        await SwitchAsync(api, true);
+
+        platform.Stacks.Stop(name);
+
+        var mode = await GetModeAsync(api);
+        Assert.That(mode.State, Is.EqualTo(ModeState.Incomplete));
+        Assert.That(mode.Problem, Does.Contain(displayName));
     }
 
     [Test]
@@ -71,7 +114,7 @@ public class LoadTestModeTests
         await api.PutAsync<object>("api/load-test-mode", new { enabled = true });
 
         var mode = await WaitForChangeAsync(api);
-        Assert.That(mode.State, Is.EqualTo(ModeState.Incomplete));
+        Assert.That(mode.State, Is.EqualTo(ModeState.Off), "no container changed");
         Assert.That(mode.Problem, Does.Contain("no such image").And.Contain("Manufacturer"));
     }
 
@@ -112,6 +155,7 @@ public class LoadTestModeTests
     [TestCase("agency", 8, 8_000, true)]
     [TestCase("agency", 16, 512, false, "8")]
     [TestCase("agency", 0, 512, false, "8")]
+    [TestCase("agency", 0.001, 512, false, "0.01")]
     [TestCase("agency", 1, 8_001, false, "8000")]
     [TestCase("sql-agency", 2, 2_048, true)]
     [TestCase("sql-agency", 2, 2_047, false, "2048")]

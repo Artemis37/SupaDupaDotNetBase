@@ -80,7 +80,8 @@
   </app-role-guard>
 } @else if (tab() === 'load') {
   <app-role-guard role="Admin">
-    <app-load-tests />
+    <!-- The guard only hides its content. This also keeps it from loading. -->
+    @if (isAdmin()) { <app-load-tests /> }
   </app-role-guard>
 } @else {
   <app-role-guard role="Agency">

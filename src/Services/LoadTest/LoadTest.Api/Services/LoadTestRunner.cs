@@ -98,8 +98,9 @@ public sealed class LoadTestRunner
         if (test.IsActive)
         {
             test = test with { StopRequestedAt = test.StopRequestedAt ?? DateTime.UtcNow };
-            _store.Update(test);
+            // Before saving, so a full disk can't prevent the stop.
             await _generator.StopAsync();
+            _store.Update(test);
         }
         // Already ended by itself: it stays what it is.
         return test;
@@ -118,31 +119,31 @@ public sealed class LoadTestRunner
         if (generator == null)
         {
             // @BR-admin-load-test-023 — for example after the computer restarted.
-            await FinishAsync(test, LoadTestStatus.Failed, "The load generator is gone.", null);
+            await FinishAsync(test, LoadTestStatus.Failed, "The load generator is gone.", null, (test.RunningSince ?? test.StartedAt).AddSeconds(test.ElapsedSeconds));
         }
         else if (generator.Running)
         {
+            // Tried again at every check until it works.
+            if (IsOverdue(test, DateTime.UtcNow) || DateTime.UtcNow - test.StopRequestedAt > _stopWait)
+            {
+                _logger.LogWarning("Load test {Id}: stopping the load generator by force", test.Id);
+                await _generator.ForceStopAsync();
+            }
             // @BR-admin-load-test-020 — failed requests are only counted. They never end the test.
             if (generator.Live is { } live)
             {
                 _store.Update(WithLiveNumbers(test, live));
             }
-            // Tried again at every check until it works.
-            if (IsOverdue(test) || DateTime.UtcNow - test.StopRequestedAt > _stopWait)
-            {
-                _logger.LogWarning("Load test {Id}: stopping the load generator by force", test.Id);
-                await _generator.ForceStopAsync();
-            }
         }
         else
         {
             var (status, reason) = Judge(test, generator);
-            await FinishAsync(test, status, reason, generator.Result);
+            await FinishAsync(test, status, reason, generator.Result, generator.EndedAt);
         }
         return true;
     });
 
-    private static bool IsOverdue(LoadTestRecord test) => DateTime.UtcNow - test.StartedAt > TimeSpan.FromMinutes(test.DurationMinutes) + ExtraTime;
+    private static bool IsOverdue(LoadTestRecord test, DateTime at) => at - test.StartedAt > TimeSpan.FromMinutes(test.DurationMinutes) + ExtraTime;
 
     private static (LoadTestStatus, string?) Judge(LoadTestRecord test, GeneratorState generator) => generator.ExitCode switch
     {
@@ -151,7 +152,7 @@ public sealed class LoadTestRunner
         103 => (LoadTestStatus.Stopped, null),
         _ when test.StopRequested => (LoadTestStatus.Stopped, null),
         // @BR-admin-load-test-023
-        _ when IsOverdue(test) => (LoadTestStatus.Failed, "The load generator did not end in time."),
+        _ when IsOverdue(test, generator.EndedAt ?? DateTime.UtcNow) => (LoadTestStatus.Failed, "The load generator did not end in time."),
         _ => (LoadTestStatus.Failed, string.IsNullOrWhiteSpace(generator.Problem) ? $"The load generator stopped with code {generator.ExitCode}." : generator.Problem)
     };
 
@@ -180,18 +181,19 @@ public sealed class LoadTestRunner
         };
     }
 
-    private async Task<LoadTestRecord> FinishAsync(LoadTestRecord test, LoadTestStatus status, string? reason, GeneratorResult? result)
+    private async Task<LoadTestRecord> FinishAsync(LoadTestRecord test, LoadTestStatus status, string? reason, GeneratorResult? result, DateTime? endedAt = null)
     {
-        var now = DateTime.UtcNow;
+        // Not always now: LoadTest itself may have been down when the test ended.
+        var end = endedAt ?? DateTime.UtcNow;
         var elapsed = status switch
         {
             LoadTestStatus.Completed => test.DurationMinutes * 60,
-            LoadTestStatus.Stopped when test.RunningSince is { } since => Math.Min((now - since).TotalSeconds, test.DurationMinutes * 60),
+            LoadTestStatus.Stopped when test.RunningSince is { } since => Math.Clamp((end - since).TotalSeconds, 0, test.DurationMinutes * 60),
             // It may have died long before this check, for example when the computer restarted.
             _ => test.ElapsedSeconds
         };
 
-        test = test with { Status = status, Reason = reason, EndedAt = now, ElapsedSeconds = elapsed };
+        test = test with { Status = status, Reason = reason, EndedAt = end, ElapsedSeconds = elapsed };
         if (result != null)
         {
             // @BR-admin-load-test-025 — two numbers, never added together.
@@ -204,7 +206,7 @@ public sealed class LoadTestRunner
             };
         }
         // @BR-admin-load-test-021 — the sync schedule is left alone. The result only says whether a sync ran.
-        test = test with { ReachedRate = elapsed > 0 ? test.Sent / elapsed : 0, SyncRan = await _syncCheck.RanBetweenAsync(test.StartedAt, now) };
+        test = test with { ReachedRate = elapsed > 0 ? test.Sent / elapsed : 0, SyncRan = await _syncCheck.RanBetweenAsync(test.StartedAt, end) };
 
         _store.Update(test);
         await _generator.RemoveAsync();
