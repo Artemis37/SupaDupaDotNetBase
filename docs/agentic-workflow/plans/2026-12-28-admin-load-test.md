@@ -68,13 +68,13 @@ For whoever carries this out:
 
 **Owns:** `@BR-admin-load-test-016`
 
-- [ ] **Step 1: Ask the user, then download k6**
+- [x] **Step 1: Ask the user, then download k6**
 
 ```bash
 docker pull grafana/k6:2.4.0
 ```
 
-- [ ] **Step 2: See the check fail**
+- [x] **Step 2: See the check fail**
 
 ```bash
 MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/tests/LoadTests:/scripts:ro" grafana/k6:2.4.0 inspect -e RATE=100 -e DURATION=1m /scripts/load-test.js
@@ -82,7 +82,7 @@ MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/tests/LoadTests:/scripts:ro" gr
 
 Expected: FAIL, the file `load-test.js` can't be found.
 
-- [ ] **Step 3: Write the script**
+- [x] **Step 3: Write the script**
 
 Create `tests/LoadTests/load-test.js`:
 
@@ -131,11 +131,11 @@ export function handleSummary(data) {
 }
 ```
 
-- [ ] **Step 4: See the check pass**
+- [x] **Step 4: See the check pass**
 
 Run the command of step 2 again. Expected: JSON with `"executor": "constant-arrival-rate"`, `"duration": "1m0s"`, and thresholds that include `http_reqs{scenario:stress}` and `http_req_duration{endpoint:sell,expected_response:true}`.
 
-- [ ] **Step 5: Real check: can k6 send 1,000 requests per second with 1 CPU?**
+- [x] **Step 5: Real check: can k6 send 1,000 requests per second with 1 CPU?**
 
 This sends requests without a login to Identity for 30 seconds. It creates no data and needs no restart. Every answer is an error (401 or 429), which is fine: only k6 is measured.
 
@@ -151,7 +151,7 @@ Expected: `http_reqs` close to 1000/s, and no `dropped_iterations` line or a ver
 
 **If k6 can't keep up, stop and tell the user the highest rate it reached.** They decide whether to raise the 1 CPU of NFR-admin-load-test-005 or lower the 1,000 of BR-admin-load-test-013. Both are rules in the spec.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add tests/LoadTests/load-test.js
