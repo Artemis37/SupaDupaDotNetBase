@@ -1,16 +1,16 @@
-# Stress tests (k6)
+# Load tests (k6)
 
 [k6](https://k6.io) runs on your machine with no limits. The three APIs run in Docker with capped CPU and memory, so the test measures how they behave on small hardware.
 
 | File | Purpose |
 |---|---|
 | [`stress.js`](stress.js) | The k6 stress script: logs in once, then sends a mix of reads and writes to all three APIs. |
-| [`run-stress.ps1`](run-stress.ps1) | Asks for a number of requests per second and keeps that rate until you press Esc. |
+| [`load-test.js`](load-test.js) | `stress.js` at a fixed rate, for the Lab page. |
 | `docker-compose.loadtest.yml` in [`docker/manufacturer`](../../docker/manufacturer/docker-compose.loadtest.yml) and [`docker/agency`](../../docker/agency/docker-compose.loadtest.yml) | Compose overrides that limit each API's CPU and memory and turn off rate limiting. |
 
 ## Prerequisites
 
-- **k6:** `winget install GrafanaLabs.k6`. Open a new terminal afterwards so `k6` is on the PATH.
+- **k6**, only for the ramp below: `winget install GrafanaLabs.k6`. Open a new terminal afterwards so `k6` is on the PATH.
 - **SQL Server** running, with the Liquibase changelogs applied (see [`src/Database/README.md`](../../src/Database/README.md)).
 - **Docker Desktop** for the APIs.
 
@@ -45,54 +45,29 @@ k6 run -e PEAK_VUS=4 -e STAGE=5s -e AGENCIES=2 tests/LoadTests/stress.js
 
 `tests/LoadTests/results/` is git-ignored.
 
-### Fixed rate until you press Esc
+### Fixed rate
 
-`run-stress.ps1` asks for the number of **requests per second**, then sends that rate until you press **Esc** or
-**Ctrl+C**. k6 runs in the background. While it runs, a single status line updates in place:
-
-```powershell
-.\tests\LoadTests\run-stress.ps1
-```
-
-```text
-Requests per second: 150
-Target: 150 requests/s. Press Esc or Ctrl+C to stop.
-
-Elapsed 00:03:12 | Requests 28,744 | 149/s | Failed 0 | Dropped 0
-```
-
-The status line shows:
-
-- **Requests:** total sent so far.
-- **/s:** the actual rate over the last 5 seconds.
-- **Failed:** responses that were errors.
-- **Dropped:** requests k6 could not start on time, because all `MAX_VUS` virtual users (1,000 at most by default)
-  were still waiting for responses. This means the API can't keep up with the rate.
-
-Start low (50, 100, 200…). A rate far above the API's capacity, such as 50,000/s, only produces dropped and refused
-requests.
-
-After you stop, k6 finishes the requests still in flight, then prints its summary: latency percentiles per
-endpoint, errors and the actual requests per second. k6's full output is saved to
-`tests/LoadTests/results/run-stress-<date>.log`.
-
-Skip the question with `-Rate`, stop by itself with `-StopAfter <seconds>`, and pass other script options with
-`-ExtraArgs`:
+<!-- @BR-admin-load-test-028 -->
+Run fixed-rate load tests from the test UI: log in as the admin and open **Lab → Load tests**. The page turns load-test
+mode on, sets the hardware limits, and starts, follows and stops the test. The LoadTest service
+([`src/Services/LoadTest`](../../src/Services/LoadTest)) runs k6 for it, so k6 doesn't have to be installed.
+Start its stack once:
 
 ```powershell
-.\tests\LoadTests\run-stress.ps1 -Rate 150 -StopAfter 600 -ExtraArgs @('-e', 'WRITE_RATIO=0.3')
+docker pull grafana/k6:2.4.0
+docker compose -f docker/loadtest/docker-compose.yml up --build -d
 ```
 
-This mode doesn't slow down when the API does: k6 starts requests on schedule whatever the response times. So it
+A fixed rate doesn't slow down when the API does: k6 starts requests on schedule whatever the response times. So it
 is the way to find the API's limit:
 
-- **Below the limit:** latency stays flat and the summary's `http_reqs` per second matches your rate.
-- **At the limit:** p95/p99 latency climbs while you watch, and k6 reports `dropped_iterations`. Those are
-  requests it could not start because every virtual user was still waiting on a slow response.
+- **Below the limit:** response times stay flat and the reached rate matches the target rate.
+- **At the limit:** p95 and p99 climb, and requests are **dropped**: k6 could not start them because too many earlier
+  ones were still waiting for an answer.
+- **Failed** requests were sent, but got an error or no answer.
 
 Try increasing rates (50, 100, 150…). The highest one that still meets your latency target is the capacity at the
-current limits. Under the hood it is `k6 run -e RATE=<n> tests/LoadTests/stress.js`, which also works on its own and
-stops after `DURATION` (24h by default).
+current limits.
 
 ## API limits
 
@@ -140,8 +115,7 @@ Pass options with `-e NAME=value`, e.g. `k6 run -e PEAK_VUS=400 -e STAGE=3m test
 | `WRITE_RATIO` | `0.2` | Share of iterations that write instead of read |
 | `AGENCIES` | `4` | Agency accounts. Each virtual user sticks to one, spreading load over both Agency shards. |
 | `THINK_MS` | `300` (`0` with `RATE`) | Maximum random pause per iteration, in milliseconds |
-| `RATE` | off | Constant-rate mode instead of the ramp: target HTTP requests per second |
-| `DURATION` | `24h` | How long constant-rate mode runs |
+| `RATE`, `DURATION` | off | Fixed rate instead of the ramp. Set by the LoadTest service. |
 | `MAX_VUS` | `2 × RATE`, between 100 and 1000 | Requests in flight in constant-rate mode. Past it, k6 counts dropped requests instead of opening more connections. Raise it only if requests are dropped while latency is still low. |
 | `IDENTITY_URL` | `http://localhost:5101` | |
 | `MANUFACTURER_URL` | `http://localhost:5102` | |
@@ -184,7 +158,7 @@ k6 prints a summary at the end, with p95 and p99 latency per endpoint (`{ endpoi
 While the test runs, watch the APIs:
 
 ```powershell
-docker stats supadupa-identity-1 supadupa-manufacturer-1 supadupa-agency-1 sqlserver
+docker stats supadupa-manufacturer-identity-1 supadupa-manufacturer-manufacturer-1 supadupa-agency-agency-1 supadupa-manufacturer-sql-manufacturer-1 supadupa-agency-sql-agency-1
 ```
 
 | What you see | What it means |

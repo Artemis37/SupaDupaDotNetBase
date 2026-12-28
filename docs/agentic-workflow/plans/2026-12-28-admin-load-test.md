@@ -3510,7 +3510,7 @@ git commit -m "Add the Load tests tab to the Lab page" -m "Co-Authored-By: Claud
 
 **Owns:** `@BR-admin-load-test-028`
 
-- [ ] **Step 1: See the check fail**
+- [x] **Step 1: See the check fail**
 
 ```bash
 git grep -n "run-stress" -- ':!docs/agentic-workflow'
@@ -3518,7 +3518,7 @@ git grep -n "run-stress" -- ':!docs/agentic-workflow'
 
 Expected: several lines, in `run-stress.ps1`, `README.md` and `stress.js`.
 
-- [ ] **Step 2: Delete the script and change the docs**
+- [x] **Step 2: Delete the script and change the docs**
 
 ```bash
 git rm tests/LoadTests/run-stress.ps1
@@ -3749,11 +3749,11 @@ Modify `README.md`:
  └── SupaDupaDotNetBase.slnx
 ````
 
-- [ ] **Step 3: See the check pass**
+- [x] **Step 3: See the check pass**
 
 Run the command of step 1 again. Expected: no output.
 
-- [ ] **Step 4: Run every test once more**
+- [x] **Step 4: Run every test once more**
 
 ```bash
 dotnet test tests/IntegrationTests && dotnet test tests/Shared.Tests && dotnet test tests/Manufacturer.Application.Tests
@@ -3761,7 +3761,7 @@ dotnet test tests/IntegrationTests && dotnet test tests/Shared.Tests && dotnet t
 
 Expected: PASS, 90 + 15 + 30 tests.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add tests/LoadTests docs/technical/known-problems.md README.md

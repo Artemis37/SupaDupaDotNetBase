@@ -23,7 +23,7 @@
 //   AGENCIES      agency accounts, spread over both Agency shards  (default 4)
 //   THINK_MS      max random pause per iteration, in ms            (default 300, 0 with RATE)
 //   RATE          constant-rate mode instead of the ramp: target HTTP requests per second
-//   DURATION      how long constant-rate mode runs                  (default 24h; run-stress.ps1 stops it on Esc)
+//   DURATION      how long constant-rate mode runs                  (default 24h; the LoadTest service sets it)
 //   MAX_VUS       requests in flight in constant-rate mode          (default 2 x RATE, between 100 and 1000)
 //   IDENTITY_URL / MANUFACTURER_URL / AGENCY_URL                   (default http://localhost:5101 / 5102 / 5103)
 //
@@ -50,7 +50,7 @@ const PEAK_VUS = parseInt(__ENV.PEAK_VUS || '200', 10);
 const STAGE = __ENV.STAGE || '2m';
 const WRITE_RATIO = parseFloat(__ENV.WRITE_RATIO || '0.2');
 const AGENCY_COUNT = parseInt(__ENV.AGENCIES || '4', 10);
-// Constant-rate mode: RATE = target HTTP requests per second, kept up for DURATION (run-stress.ps1 uses it).
+// Constant-rate mode: RATE = target HTTP requests per second, kept up for DURATION (load-test.js uses it).
 const RATE = parseFloat(__ENV.RATE || '0');
 const DURATION = __ENV.DURATION || '24h';
 // In constant-rate mode a pause would only tie up virtual users, so it is off unless set.

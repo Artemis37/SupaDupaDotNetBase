@@ -15,6 +15,7 @@ Built for portability and quick setup; some features are intentionally deferred 
 | **Sync** (`src/Services/Sync`) | Copies every manufacturer's vehicles, on request and every 5 minutes. | One database |
 | **Sales** (`src/Services/Sales`) | Orders: a sale that reserves the vehicle in Agency, charges it in Payment, then marks it sold in Agency. | One database |
 | **Payment** (`src/Services/Payment`) | A fake payment provider that can approve, decline, answer slowly or hang. | One database |
+| **LoadTest** (`src/Services/LoadTest`) | Runs load tests for the Lab page: switches load-test mode, sets hardware limits, starts k6 and keeps the latest 10 results. | None (files) |
 
 Identity and Manufacturer use one SQL Server instance (`sql-manufacturer`), the other four services another (`sql-agency`),
 each with its own CPU and memory cap.
@@ -118,7 +119,7 @@ by a global query filter.
 | `Sharding:VirtualNodesPerShard` | Agency | Points per shard on the ring (default 150). |
 | `Admin` (`Username`, `Password`) | Identity | The admin login. Leave out for no admin. |
 | `Sync` (`Interval`, `BatchSize`, `Enabled`) | Sync | Pause between scheduled syncs (`00:05:00`), vehicles per call, and whether the schedule is on at startup. |
-| `Services:{Name}:BaseUrl`, `TimeoutSeconds` | Sync, Sales | Addresses of the services they call. |
+| `Services:{Name}:BaseUrl`, `TimeoutSeconds` | Sync, Sales, LoadTest | Addresses of the services they call. |
 | `Services:Manufacturer:BaseUrl` | Agency | URL of the Manufacturer service (`https://localhost:7102` in development). |
 | `Jwt` (`SecretKey`, `Issuer`, `Audience`, `ExpirationMinutes`) | all | Must be identical in every service. Identity signs tokens, the others validate them. |
 | `Cors:AllowedOrigins` | all | Frontend origins, e.g. `http://localhost:4200`. `*` allows any origin (without credentials). |
@@ -148,13 +149,14 @@ Swagger UI is available at `/swagger` in Development. Each API project has a `.h
 
 ### 2b. Run with Docker Compose
 
-There are two stacks, each with its own SQL Server instance, that start and stop on their own. No .NET SDK or dev certificate
+There are two stacks, each with its own SQL Server instance, that start and stop on their own, and a small third one for load tests. No .NET SDK or dev certificate
 is needed.
 
 | Stack | Services | SQL Server |
 |-------|----------|------------|
 | [docker/manufacturer](docker/manufacturer/docker-compose.yml) | Identity, Manufacturer | `localhost,1434` |
 | [docker/agency](docker/agency/docker-compose.yml) | Agency, Sync, Sales, Payment | `localhost,1435` |
+| [docker/loadtest](docker/loadtest/docker-compose.yml) (optional) | LoadTest | None |
 
 The first time, start the databases and create the schema with Liquibase (see [src/Database/README.md](src/Database/README.md)).
 Then start both stacks:
@@ -172,6 +174,7 @@ docker compose -f docker/agency/docker-compose.yml up --build -d
 | Sync | http://localhost:5104/swagger |
 | Sales | http://localhost:5105/swagger |
 | Payment | http://localhost:5106/swagger |
+| LoadTest | http://127.0.0.1:5107/swagger |
 
 The services use plain HTTP. Agency and Sync call Manufacturer through its published port (`http://host.docker.internal:5102`), as if
 it were on another server; change that with `MANUFACTURER_URL`. The settings you can override, from your shell or a `.env` file
@@ -200,7 +203,7 @@ npm install
 npm start   # http://localhost:4200
 ```
 
-The dev server proxies to the services' HTTP ports (5101 to 5106). **Account → Seed demo data** creates a manufacturer
+The dev server proxies to the services' HTTP ports (5101 to 5107). **Account → Seed demo data** creates a manufacturer
 and an agency with sample data. The header switches between logged-in accounts, and a side panel logs every request and
 response. See [src/Frontend/README.md](src/Frontend/README.md).
 
@@ -258,11 +261,10 @@ dotnet test SupaDupaDotNetBase.slnx
 
 - `tests/Shared.Tests` – hash ring and messaging pipeline unit tests.
 - `tests/Manufacturer.Application.Tests` – handler unit tests.
-- `tests/IntegrationTests` – runs all six services in memory (`WebApplicationFactory`) on SQLite in-memory databases
+- `tests/IntegrationTests` – runs all seven services in memory (`WebApplicationFactory`) on SQLite in-memory databases
   (two Agency shards, schema created from the EF model) and tests the full flows: auth, stock, buy requests, imports through real HTTP between services,
   sales, shard placement/isolation, and the Agency service working while the Manufacturer service is down.
-- `tests/LoadTests` – k6 stress test against the Docker stack, with CPU/memory-limited APIs from
-  `docker-compose.loadtest.yml` in each stack's folder. See [tests/LoadTests/README.md](tests/LoadTests/README.md).
+- `tests/LoadTests` – k6 scripts for load tests against the Docker stacks, run from the test UI (**Lab → Load tests**). See [tests/LoadTests/README.md](tests/LoadTests/README.md).
 
 ---
 
@@ -285,11 +287,14 @@ dotnet test SupaDupaDotNetBase.slnx
 | Agency | `POST api/inventory/{id}/reserve` (called by Sales) | Agency |
 | Manufacturer | `POST api/mock-data/vehicles` | Admin |
 | Manufacturer | `GET api/vehicle-feed` (called by Sync) | Admin, or a service token |
-| Sync | `GET api/sync`, `POST api/sync/run`, `POST api/sync/start`, `POST api/sync/stop` | Admin |
+| Sync | `GET api/sync` (also called by LoadTest) | Admin, or a service token |
+| Sync | `POST api/sync/run`, `POST api/sync/start`, `POST api/sync/stop` | Admin |
 | Sync | `GET api/vehicles` | any account |
 | Sales | `GET/POST api/orders` | Agency |
 | Payment | `GET/POST api/payments` | Agency |
 | Payment | `GET/PUT api/payment-mode` | Admin |
+| LoadTest | `GET/POST api/load-tests`, `POST api/load-tests/{id}/stop` | Admin |
+| LoadTest | `PUT api/load-test-mode`, `PUT api/load-test-mode/limits` | Admin |
 
 ---
 
@@ -333,7 +338,7 @@ SupaDupaBase/
 │   │   ├── Identity/      Identity.Api | .Application | .Domain | .Infrastructure
 │   │   ├── Manufacturer/  Manufacturer.Api | .Application | .Domain | .Infrastructure
 │   │   ├── Agency/        Agency.Api | .Application | .Domain | .Infrastructure
-│   │   └── Sync/, Sales/, Payment/    One project each: Sync.Api, Sales.Api, Payment.Api
+│   │   └── Sync/, Sales/, Payment/, LoadTest/    One project each, e.g. Sync.Api
 │   ├── Database/          # Liquibase changelogs + one settings file per database
 │   ├── Frontend/          # Angular test UI for the APIs
 │   └── Observability/     # Monitoring stack (own compose): OTel Collector, APM Server, Elasticsearch, Kibana
@@ -341,11 +346,12 @@ SupaDupaBase/
 │   ├── Shared.Tests/
 │   ├── Manufacturer.Application.Tests/
 │   ├── IntegrationTests/
-│   └── LoadTests/                 # k6 stress test
-├── docker/                        # Two separate stacks. Each folder has docker-compose.yml, docker-compose.loadtest.yml
+│   └── LoadTests/                 # k6 scripts
+├── docker/                        # Separate stacks. The first two folders have docker-compose.yml, docker-compose.loadtest.yml
 │   │                              # (CPU/memory limits, rate limiting off) and docker-compose.dcproj (Visual Studio, F5)
 │   ├── manufacturer/              # Identity, Manufacturer and their SQL Server
-│   └── agency/                    # Agency, Sync, Sales, Payment and their SQL Server
+│   ├── agency/                    # Agency, Sync, Sales, Payment and their SQL Server
+│   └── loadtest/                  # LoadTest, which controls the other two
 ├── Directory.Build.props          # Shared project settings (net10.0, nullable, implicit usings)
 └── SupaDupaDotNetBase.slnx
 ```

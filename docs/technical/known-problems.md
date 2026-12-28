@@ -40,9 +40,11 @@ To stop a service, name its stack: `docker compose -f docker/agency/docker-compo
 | # | Problem | How to see it |
 |---|---------|---------------|
 | 17 | Vehicles are bought in Manufacturer but never reach the agency's stock if Agency fails to save them (`TODO` in `ImportVehiclesCommand.cs`) | Stop `sql-agency` during an import |
+| 21 | Two imports at the same moment that both bring in a new model collide when Agency saves its copy. One fails with a 500, and its vehicle is then lost as in problem 17. | Run a load test: the few failed `import` requests, and `PK_VehicleModels` in the log of `agency` |
 
 ## Security shortcut
 
 | # | Problem |
 |---|---------|
 | 18 | Every service holds the key that signs logins, so any one of them can create a token for any role. Sync uses this to call Manufacturer without a user. |
+| 20 | LoadTest controls Docker to restart the other stacks, so whoever takes over that one service controls every container, and through them this computer. |
