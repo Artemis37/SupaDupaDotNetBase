@@ -74,7 +74,7 @@ Rules marked _(suggested)_ were proposed during discovery. The others are the us
   - ✅ The other project's monitoring is running → this one starts, and the other keeps running unchanged
 - `BR-hardware-view-015` — The services of this project send their data only to this project's monitoring.
   - ✅ Both are running → a request to Agency appears in this project's Kibana
-  - ❌ Only the other project's monitoring is running → it receives nothing from this project. Today it does
+  - ❌ Only the other project's monitoring is running → it receives nothing from this project
 - `BR-hardware-view-016` — The instructions say how much free memory Docker needs for a load test with monitoring, and which containers can be stopped to get it. _(suggested)_
   - ✅ Too little is free → the developer stops the other project's containers by hand, and starts them again later
   - ❌ Something is stopped automatically → never
