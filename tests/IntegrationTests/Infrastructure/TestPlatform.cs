@@ -145,7 +145,8 @@ public sealed class TestPlatform : IAsyncDisposable
             ["LoadTest:DataPath"] = _loadTestData,
             ["LoadTest:MonitorInterval"] = "00:00:00.050",
             ["LoadTest:AnswerWait"] = "00:00:00",
-            ["LoadTest:StopWait"] = "00:00:00.200"
+            ["LoadTest:StopWait"] = "00:00:00.200",
+            ["Services:Sync:BaseUrl"] = "http://sync.test"
         };
         foreach (var api in LoadTest.Api.Services.StackService.Apis)
         {
@@ -158,6 +159,8 @@ public sealed class TestPlatform : IAsyncDisposable
             services.AddSingleton<LoadTest.Api.Services.ILoadGenerator>(LoadGenerator);
             services.AddHttpClient(LoadTest.Api.Services.ApiProbe.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => new SilentApiHandler(Stacks));
+            services.AddHttpClient(LoadTest.Api.Services.SyncCheck.HttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => SyncApi.Server.CreateHandler());
         });
     }
 

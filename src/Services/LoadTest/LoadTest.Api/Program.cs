@@ -1,5 +1,6 @@
 using LoadTest.Api.Services;
 using Shared.Web.Extensions;
+using Shared.Web.Security;
 
 const string ServiceTitle = "Load test API";
 
@@ -17,6 +18,12 @@ builder.Services.AddHttpClient(ApiProbe.HttpClientName, client => client.Timeout
 builder.Services.AddSingleton<ILoadGenerator, K6Container>();
 builder.Services.AddSingleton<LoadTestRunner>();
 builder.Services.AddHostedService<LoadTestMonitor>();
+builder.Services.AddSingleton<SyncCheck>();
+builder.Services.AddHttpClient(SyncCheck.HttpClientName, (sp, client) =>
+{
+    client.BaseAddress = new Uri(sp.GetRequiredService<IConfiguration>()["Services:Sync:BaseUrl"]!);
+    client.Timeout = TimeSpan.FromSeconds(5);
+}).AddHttpMessageHandler<ServiceTokenHandler>();
 
 var app = builder.Build();
 

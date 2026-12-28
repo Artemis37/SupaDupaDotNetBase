@@ -2664,7 +2664,7 @@ git commit -m "Run, follow and stop load tests from the LoadTest service" -m "Co
 
 **Owns:** `@BR-admin-load-test-021`, `@BR-admin-load-test-026`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Modify `tests/IntegrationTests/LoadTestTests.cs`:
 
@@ -2772,7 +2772,7 @@ Modify `tests/IntegrationTests/Infrastructure/TestPlatform.cs`:
      }
 ```
 
-- [ ] **Step 2: Run them and see them fail**
+- [x] **Step 2: Run them and see them fail**
 
 ```bash
 dotnet test tests/IntegrationTests --filter "FullyQualifiedName~LoadTest"
@@ -2780,7 +2780,7 @@ dotnet test tests/IntegrationTests --filter "FullyQualifiedName~LoadTest"
 
 Expected: FAIL to build, `SyncCheck` doesn't exist.
 
-- [ ] **Step 3: Ask Sync when a load test ends**
+- [x] **Step 3: Ask Sync when a load test ends**
 
 Create `src/Services/LoadTest/LoadTest.Api/Services/SyncCheck.cs`:
 
@@ -2934,7 +2934,7 @@ Modify `src/Services/LoadTest/LoadTest.Api/Program.cs`:
  var app = builder.Build();
 ```
 
-- [ ] **Step 4: Run all integration tests and see them pass**
+- [x] **Step 4: Run all integration tests and see them pass**
 
 Sync changed too, so run all of them.
 
@@ -2944,7 +2944,7 @@ dotnet test tests/IntegrationTests
 
 Expected: PASS, 90 tests.
 
-- [ ] **Step 5: Real check**
+- [x] **Step 5: Real check**
 
 Build both images. Turning the mode on then starts the new Sync.
 
@@ -2955,7 +2955,7 @@ docker compose -f docker/loadtest/docker-compose.yml up --build -d
 
 With `api` and `wait_for` from task 4, step 6: turn the mode on, start a 1-minute test at 20 requests per second, press **Sync now** on the Lab page during it, and wait for the end. Expected: `"syncRan":"Yes"`. Turn the mode off again.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src/Services/LoadTest src/Services/Sync tests/IntegrationTests

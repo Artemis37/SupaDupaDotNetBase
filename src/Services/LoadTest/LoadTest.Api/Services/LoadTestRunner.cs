@@ -21,6 +21,7 @@ public sealed class LoadTestRunner
     private readonly ILoadGenerator _generator;
     private readonly LoadTestStore _store;
     private readonly ControlLock _lock;
+    private readonly SyncCheck _syncCheck;
     private readonly TimeSpan _stopWait;
     private readonly ILogger<LoadTestRunner> _logger;
 
@@ -28,13 +29,14 @@ public sealed class LoadTestRunner
     private readonly Queue<(DateTime At, long Sent)> _samples = new();
 
     public LoadTestRunner(
-        ModeSwitch mode, ApiProbe probe, ILoadGenerator generator, LoadTestStore store, ControlLock controlLock, IOptions<LoadTestOptions> options, ILogger<LoadTestRunner> logger)
+        ModeSwitch mode, ApiProbe probe, ILoadGenerator generator, LoadTestStore store, ControlLock controlLock, SyncCheck syncCheck, IOptions<LoadTestOptions> options, ILogger<LoadTestRunner> logger)
     {
         _mode = mode;
         _probe = probe;
         _generator = generator;
         _store = store;
         _lock = controlLock;
+        _syncCheck = syncCheck;
         _stopWait = options.Value.StopWait;
         _logger = logger;
     }
@@ -201,7 +203,8 @@ public sealed class LoadTestRunner
                 ResponseTimes = result.ResponseTimes
             };
         }
-        test = test with { ReachedRate = elapsed > 0 ? test.Sent / elapsed : 0 };
+        // @BR-admin-load-test-021 — the sync schedule is left alone. The result only says whether a sync ran.
+        test = test with { ReachedRate = elapsed > 0 ? test.Sent / elapsed : 0, SyncRan = await _syncCheck.RanBetweenAsync(test.StartedAt, now) };
 
         _store.Update(test);
         await _generator.RemoveAsync();

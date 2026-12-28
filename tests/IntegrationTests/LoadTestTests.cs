@@ -2,6 +2,8 @@ using System.Net;
 using IntegrationTests.Infrastructure;
 using LoadTest.Api.Controllers;
 using LoadTest.Api.Services;
+using Sync.Api.Controllers;
+using Sync.Api.Data;
 
 namespace IntegrationTests;
 
@@ -230,6 +232,71 @@ public class LoadTestTests
         _api = _platform.LoadTests(_api.Token);
         var tests = (await _api.GetAsync<OverviewDto>("api/load-tests")).Data.Tests;
         Assert.That(tests.Select(t => t.TargetRate), Is.EqualTo(Enumerable.Range(2, 10).Reverse()));
+    }
+
+    // @BR-admin-load-test-026
+    [Test]
+    public async Task The_result_says_whether_a_sync_ran()
+    {
+        var sync = _platform.SyncService(_api.Token);
+        await sync.PostAsync<SyncRun>("api/sync/run", new { });
+        await Task.Delay(50);
+
+        Assert.That(await RunAsync(() => Task.CompletedTask), Is.EqualTo(SyncRan.No), "only a sync before the test");
+        Assert.That(await RunAsync(() => sync.PostAsync<SyncRun>("api/sync/run", new { })), Is.EqualTo(SyncRan.Yes));
+
+        await _platform.SyncApi.DisposeAsync();
+        Assert.That(await RunAsync(() => Task.CompletedTask), Is.EqualTo(SyncRan.Unknown));
+
+        async Task<SyncRan> RunAsync(Func<Task> during)
+        {
+            await StartAsync(100, 1);
+            await during();
+            _platform.LoadGenerator.End(0, Result);
+            return (await WaitForAsync(t => !t.IsActive)).SyncRan;
+        }
+    }
+
+    // @BR-admin-load-test-026 — the test runs from minute 10 to minute 11.
+    [TestCase("8-9", SyncRan.No)]
+    [TestCase("12-13", SyncRan.No)]
+    [TestCase("9-10.5", SyncRan.Yes)]
+    [TestCase("10.5-12", SyncRan.Yes)]
+    [TestCase("9-12", SyncRan.Yes)]
+    [TestCase("10.5-", SyncRan.Yes)]
+    [TestCase("9-", SyncRan.Unknown)] // Still busy, or stuck since Sync was restarted (known problem 15).
+    [TestCase("2-,8-9", SyncRan.No)] // Stuck: a later sync ran since.
+    [TestCase("", SyncRan.No)]
+    public void A_sync_counts_when_it_overlaps_the_test(string syncs, SyncRan expected)
+    {
+        var zero = new DateTime(2026, 12, 28, 8, 0, 0, DateTimeKind.Utc);
+        DateTime At(string minute) => zero.AddMinutes(double.Parse(minute, System.Globalization.CultureInfo.InvariantCulture));
+        var runs = syncs.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => s.Split('-'))
+            .Select(s => new SyncRunInfo(At(s[0]), s[1] == "" ? null : At(s[1])))
+            .ToList();
+
+        Assert.That(SyncCheck.Judge(runs, At("10"), At("11")), Is.EqualTo(expected));
+    }
+
+    // @BR-admin-load-test-021
+    [Test]
+    public async Task The_scheduled_sync_keeps_running_during_a_test()
+    {
+        await using var platform = new TestPlatform(syncInterval: "00:00:01");
+        var token = await platform.LoginAsAdminAsync();
+        var api = platform.LoadTests(token);
+        var sync = platform.SyncService(token);
+        await LoadTestModeTests.SwitchAsync(api, true);
+        await sync.GetAsync<SyncStatusDto>("api/sync"); // Starts the Sync service, and with it the schedule.
+
+        await api.PostAsync<LoadTestRecord>("api/load-tests", new { targetRate = 100, durationMinutes = 1 });
+        var before = (await sync.GetAsync<SyncStatusDto>("api/sync")).Data.RecentRuns.Count;
+
+        Assert.That(
+            async () => (await sync.GetAsync<SyncStatusDto>("api/sync")).Data.RecentRuns.Count(r => r.Trigger == SyncTrigger.Schedule),
+            Is.GreaterThan(before).After(10_000, 100));
+        Assert.That((await api.GetAsync<OverviewDto>("api/load-tests")).Data.Tests[0].IsActive, Is.True);
     }
 
     // @BR-admin-load-test-025

@@ -21,7 +21,7 @@ public class SyncStatusDto
 }
 
 [Route("api/sync")]
-[Authorize(Roles = Roles.Admin)]
+[Authorize(Roles = $"{Roles.Admin},{Roles.Service}")]
 public class SyncController : ApiControllerBase
 {
     private readonly VehicleSync _vehicleSync;
@@ -37,6 +37,7 @@ public class SyncController : ApiControllerBase
         _options = options.Value;
     }
 
+    /// <summary>Also read by the LoadTest service, to tell whether a sync ran during a load test.</summary>
     [HttpGet]
     [ProducesResponseType(typeof(ApiResponse<SyncStatusDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetStatus()
@@ -53,6 +54,7 @@ public class SyncController : ApiControllerBase
 
     /// <summary>Syncs now and answers when the sync has ended, whether or not the scheduled job is on.</summary>
     [HttpPost("run")]
+    [Authorize(Roles = Roles.Admin)]
     [ProducesResponseType(typeof(ApiResponse<SyncRun>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Run()
     {
@@ -62,6 +64,7 @@ public class SyncController : ApiControllerBase
 
     /// <summary>Turns the scheduled job on. The next sync starts at the next interval.</summary>
     [HttpPost("start")]
+    [Authorize(Roles = Roles.Admin)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     public IActionResult Start()
     {
@@ -71,6 +74,7 @@ public class SyncController : ApiControllerBase
 
     /// <summary>Turns the scheduled job off. A sync in progress ends after its current batch.</summary>
     [HttpPost("stop")]
+    [Authorize(Roles = Roles.Admin)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     public IActionResult Stop()
     {
