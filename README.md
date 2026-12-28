@@ -123,7 +123,7 @@ by a global query filter.
 | `Services:Manufacturer:BaseUrl` | Agency | URL of the Manufacturer service (`https://localhost:7102` in development). |
 | `Jwt` (`SecretKey`, `Issuer`, `Audience`, `ExpirationMinutes`) | all | Must be identical in every service. Identity signs tokens, the others validate them. |
 | `Cors:AllowedOrigins` | all | Frontend origins, e.g. `http://localhost:4200`. `*` allows any origin (without credentials). |
-| `Observability:OtlpEndpoint` | all | OTLP gRPC endpoint of the OpenTelemetry Collector (`http://localhost:4317` in development). Empty = logs to the console only. See [2d](#2d-centralized-logging-tracing-and-metrics). |
+| `Observability:OtlpEndpoint` | all | OTLP gRPC endpoint of the OpenTelemetry Collector (`http://localhost:14317` in development). Empty = logs to the console only. See [2d](#2d-centralized-logging-tracing-and-metrics). |
 | `Serilog:MinimumLevel` | all | Log levels (`appsettings.json`). |
 | `RateLimiting` (`Enabled`, `GlobalPermitLimit`, `AuthPermitLimit`, ...) | all | Optional; defaults are on. |
 
@@ -217,12 +217,15 @@ OpenTelemetry Collector → Elastic APM Server → Elasticsearch, viewed in Kiba
 ```bash
 cd src/Observability
 cp .env.example .env      # set the passwords
-docker compose up -d      # Kibana: http://localhost:5601 (user elastic)
+docker compose up -d      # Kibana: http://localhost:15601 (user elastic)
 ```
 
-The APIs send to `localhost:4317` under `dotnet run` and to `host.docker.internal:4317` from the API compose stack, and keep
+The APIs send to `localhost:14317` under `dotnet run` and to `host.docker.internal:14317` from the API compose stack, and keep
 working when the monitoring stack is down. The design and how to query logs, traces and metrics in Kibana are in
 [src/Observability/README.md](src/Observability/README.md).
+
+The dashboard **Hardware use** (http://localhost:15601/app/dashboards#/view/hardware-use) shows CPU, memory, disk and response
+time per service, for example during a load test from the Lab page.
 
 ### 3. Database schema (Liquibase)
 

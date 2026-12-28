@@ -106,11 +106,11 @@ Rules marked _(suggested)_ were proposed during discovery. The others are the us
 |---|----------|------|-----------|-------|------------|
 | OQ-01 | Which monitoring? | Business | ✅ | User | This project's own, on other ports, next to the other one |
 | OQ-02 | Keep the details of every request in load-test mode? | Business | ✅ | User | Yes, all of them |
-| OQ-03 | Can the monitoring store the details of 1,000 requests per second within its own hardware limit? | Technical | ❌ | Tech-design | (open) Measured while building. If not, the user decides between fewer details and a higher limit for the monitoring |
+| OQ-03 | Can the monitoring store the details of 1,000 requests per second within its own hardware limit? | Technical | ❌ | Tech-design | Yes, measured on 2026-12-28 with light requests: 60,018 answered in a minute, all with steps and log lines |
 
 ## 7. Dependencies
 
 | Dependency | Type | Status |
 |------------|------|--------|
-| Images for Elasticsearch, Kibana and the rest, several GB | infra | Not downloaded. The user is asked first |
+| Images for Elasticsearch, Kibana and the rest, several GB | infra | Downloaded |
 | Free memory in Docker. It has 7.8 GB, and about 2.2 GB is free while both projects run | infra | Too little for a load test with monitoring: the other project's containers (about 2.6 GB) have to be stopped for it |

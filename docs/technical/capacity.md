@@ -35,11 +35,9 @@ Load the system, find the row that matches, change **one** thing, then measure a
 | API container memory close to its limit | API memory limit | Disk |
 | Latency high but nothing above is busy | Nothing yet: look for locks, the connection pool, or a slow Manufacturer call | All hardware |
 
-How to look:
-
-```powershell
-docker stats
-```
+How to look: the Kibana dashboard **Hardware use** shows CPU, memory, disk and response time per service for any period (see
+[src/Observability](../../src/Observability/README.md)). It doesn't show what a database waits for. Query Store in SSMS does, per
+query, and these do for the whole server:
 
 ```sql
 -- Totals since SQL Server started: run before and after a load test and compare.

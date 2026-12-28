@@ -54,4 +54,4 @@ To stop a service, name its stack: `docker compose -f docker/agency/docker-compo
 | # | Problem |
 |---|---------|
 | 18 | Every service holds the key that signs logins, so any one of them can create a token for any role. Sync uses this to call Manufacturer without a user. |
-| 20 | LoadTest controls Docker to restart the other stacks, so whoever takes over that one service controls every container, and through them this computer. |
+| 20 | LoadTest controls Docker to restart the other stacks, so whoever takes over that one service controls every container, and through them this computer. The hardware collector of the monitoring has the same access, to read CPU, memory and disk. |

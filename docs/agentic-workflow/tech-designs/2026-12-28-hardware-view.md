@@ -35,7 +35,7 @@ A temporary copy of this setup ran on this computer with the real APIs.
 | Does Docker give the numbers per container? | Yes: CPU, time held back by the limit, memory, limits, disk bytes. The network is left out |
 | Is "no limit" recognisable? | CPU: the number is missing. Memory: Docker reports all memory it has, which isn't a whole number of MB, so it is dropped |
 | Do both monitorings run together? | Yes, on ports 14317, 14318, 15601 and 19200 |
-| Does it fit in 2 CPUs and 2.5 GB? | Yes, when idle. With 900 MB Kibana crashed; with 1080 MB it starts in about 100 seconds. Under load: checked while building |
+| Does it fit in 2 CPUs and 2.5 GB? | Yes, also at 1,000 light requests per second. With 900 MB Kibana crashed; with 1000 MB it starts in about 2 minutes. |
 | Can the dashboard live in the repo? | Yes. Kibana 9.5 accepts it as readable JSON and checks it |
 | Why did nothing of this project reach the other monitoring? | Nothing listens on port 4317, where the APIs send |
 
@@ -48,16 +48,16 @@ A temporary copy of this setup ran on this computer with the real APIs.
   - Accepted: bookmarks to `localhost:5601` have to change.
 - `ADR-hardware-view-002`: CPU, memory and disk go through their own collector straight to Elasticsearch, not through the APIs' collector and APM Server
   - Why: a flood of request details can't push the hardware numbers out. It also gives them a user that may write nothing else.
-  - Accepted: one more container (120 MB), and read access to Docker that in practice is full control, like known problem 20.
+  - Accepted: one more container (170 MB), and read access to Docker that in practice is full control, like known problem 20.
 - `ADR-hardware-view-003`: the collector gives each container the name of its service and adds up containers of the same service
   - Why: a replaced container continues the same line, and the monitoring's five containers show as one. Docker's counters become "per second" in the collector, which drops the first value after a start, so there is no false peak.
   - Accepted: a container's first 2 seconds are missing.
 - `ADR-hardware-view-004`: Docker is read every 2 seconds, and charts show steps of 5
   - Why: every step gets at least one measurement even if one is late.
   - Accepted: above 80 minutes Kibana makes the steps wider.
-- `ADR-hardware-view-005`: the APIs measure response time in many narrow groups (a base-2 exponential histogram) and send it every 5 seconds
+- `ADR-hardware-view-005`: the APIs measure response time in 260 narrow groups, from 1 ms to 5 minutes, and send it every 5 seconds
   - Why: .NET's standard groups end at 10 seconds, so a 55-second request would show as 10. The numbers don't depend on request details being kept.
-  - Accepted: a few more numbers per API every 5 seconds.
+  - Accepted: up to 5% off, and a few more numbers per API every 5 seconds. An exponential histogram would need no list of groups, but APM Server drops it without a message.
 - `ADR-hardware-view-006`: the dashboard is a JSON file that a one-time container writes to Kibana at every start of the monitoring
   - Why: it is there after the first start and has a history in git.
   - Accepted: changes made to it in Kibana are overwritten. A copy under another name is not.
@@ -67,13 +67,13 @@ A temporary copy of this setup ran on this computer with the real APIs.
 - `ADR-hardware-view-008`: Elasticsearch removes data after 7 days with one setting for all logs, metrics and traces
   - Why: Elastic's own defaults differ, 10 to 90 days, or never.
   - Accepted: data goes per day, so it can stay up to 8 days.
-- `ADR-hardware-view-009`: the collector also counts requests, and Kibana compares that with the number of requests that have details
-  - Why: the only way to see that details were lost, because the APIs drop them silently.
+- `ADR-hardware-view-009`: the collector also counts requests, and Kibana compares that with the number of requests that have steps, and the number that have a log line
+  - Why: the only way to see that details were lost, because the APIs drop them silently. Both, because they travel separately: in a test, all steps arrived while the log lines were stuck.
   - Accepted: around the edges of the chosen period the share can be slightly off 100%.
 
 ### Component Design
 
-Limits, together 2 CPUs and 2560 MB: Elasticsearch 0.9 / 1060 MB (512 MB heap), Kibana 0.5 / 1080 MB, APM Server 0.25 / 130 MB, collector 0.25 / 170 MB, hardware collector 0.1 / 120 MB. The one-time containers run only at the start.
+Limits, together 2 CPUs and 2560 MB: Elasticsearch 0.9 / 1060 MB (512 MB heap), Kibana 0.45 / 1000 MB, APM Server 0.35 / 170 MB, collector 0.2 / 160 MB, hardware collector 0.1 / 170 MB. The one-time containers run only at the start.
 
 Names in Elasticsearch, data stream `metrics-hardware.otel-default`:
 
@@ -98,7 +98,7 @@ N/A: no SQL changes.
 
 ### UI design
 
-No page of this project. The Kibana dashboard has: a short explanation, the share of request details kept, a table per service (use and limits), and charts for response time (p95, p99), CPU (of the limit, and in CPUs), CPU held back, memory (of the limit, and in MB), disk read, and disk written. All follow the period chosen at the top.
+No page of this project. The Kibana dashboard has: a short explanation, the share of request steps and log lines kept, a table per service (use and limits), and charts for response time (p95, p99), CPU (of the limit, and in CPUs), CPU held back, memory (of the limit, and in MB), disk read, and disk written. All follow the period chosen at the top.
 
 ## 4. Alternatives Considered
 
@@ -131,7 +131,8 @@ No page of this project. The Kibana dashboard has: a short explanation, the shar
 | Risk | Mitigation |
 |---|---|
 | Docker runs out of memory during a load test | The README says how much must be free and which containers can be stopped by hand |
-| The monitoring can't store all details at a high rate | Hardware numbers have their own way in; the dashboard shows the share kept. The user decides about more (OQ-03) |
+| The monitoring can't store all details at a high rate | Hardware numbers have their own way in; the dashboard shows the share kept |
+| One oversized batch of log lines blocks all later ones of that API | The collector accepts 16 MB instead of 4 MB |
 | The monitoring slows the APIs down | Its own limits; the difference is measured and written down |
 
 ## 8. Cross-Cutting Concerns
@@ -142,4 +143,4 @@ No page of this project. The Kibana dashboard has: a short explanation, the shar
 
 ## 9. Open Questions
 
-OQ-03 of the spec is answered by the load test in the last task.
+None. OQ-03 of the spec is answered.
