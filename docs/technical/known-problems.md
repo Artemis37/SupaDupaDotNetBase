@@ -41,6 +41,7 @@ To stop a service, name its stack: `docker compose -f docker/agency/docker-compo
 |---|---------|---------------|
 | 17 | Vehicles are bought in Manufacturer but never reach the agency's stock if Agency fails to save them (`TODO` in `ImportVehiclesCommand.cs`) | Stop `sql-agency` during an import |
 | 21 | Two imports at the same moment that both bring in a new model collide when Agency saves its copy. One fails with a 500, and its vehicle is then lost as in problem 17. | Run a load test: the few failed `import` requests, and `PK_VehicleModels` in the log of `agency` |
+| 23 | Under load, imports and the inventory list block each other in the Agency database until SQL Server cancels some of them. Every import writes a new `SyncedAt` to the rows of its model and variant, even when nothing else changed, so all imports of one model wait for the same row. An import locks the model first and then the variant; the inventory list, and the import when it reads back its result, go from the variant to the model. Cancelled queries are tried again up to 5 times, then the request fails with a 500. Vehicles of failed imports are lost as in problem 17. | Run a load test at 1,000 requests per second and look for "deadlocked" in the log of `agency`: the rate falls while the CPU has room. The test makes it look worse than real use, because it only has 3 models |
 
 ## Load tests (LoadTest → Docker)
 
