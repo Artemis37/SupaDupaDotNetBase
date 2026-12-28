@@ -59,6 +59,58 @@ public sealed class FakeStacks : IStacks
     }).ToList());
 }
 
+/// <summary>A load generator that does what the test tells it to.</summary>
+public sealed class FakeLoadGenerator : ILoadGenerator
+{
+    public volatile GeneratorState? State;
+    public volatile LoadTestRecord? Started;
+    public string? FailStartWith { get; set; }
+    public int Starts;
+
+    public Task StartAsync(LoadTestRecord test)
+    {
+        Interlocked.Increment(ref Starts);
+        if (FailStartWith is { } message)
+        {
+            throw new DockerException(message);
+        }
+        Started = test;
+        State = new GeneratorState(true);
+        return Task.CompletedTask;
+    }
+
+    public Task<GeneratorState?> ReadAsync(LoadTestRecord test) => Task.FromResult(State);
+
+    /// <summary>Goes on after a stop request, until it is stopped by force.</summary>
+    public bool IgnoresStop { get; set; }
+
+    public int ForcedStops;
+
+    public Task StopAsync()
+    {
+        if (!IgnoresStop)
+        {
+            End(103);
+        }
+        return Task.CompletedTask;
+    }
+
+    public Task ForceStopAsync()
+    {
+        Interlocked.Increment(ref ForcedStops);
+        End(137);
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveAsync() => Task.CompletedTask;
+
+    public void Report(long sent, long failed = 0, long droppedIterations = 0) =>
+        State = new GeneratorState(true, new LiveNumbers(sent, failed, droppedIterations));
+
+    public void End(int exitCode, GeneratorResult? result = null, string? problem = null) =>
+        State = new GeneratorState(false, ExitCode: exitCode, Result: result, Problem: problem);
+}
+
 /// <summary>Answers 401 like a running API, or refuses the connection for the silent ones.</summary>
 public sealed class SilentApiHandler(FakeStacks stacks) : HttpMessageHandler
 {

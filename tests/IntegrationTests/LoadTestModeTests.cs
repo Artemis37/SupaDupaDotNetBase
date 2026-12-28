@@ -146,11 +146,13 @@ public class LoadTestModeTests
         platform.Stacks.Hold.SetResult();
         Assert.That((await WaitForChangeAsync(api)).State, Is.EqualTo(ModeState.On));
 
+        platform.LoadGenerator.State = new GeneratorState(true);
         var store = platform.LoadTestApi.Services.GetService(typeof(LoadTestStore)) as LoadTestStore;
         var test = store!.Add(new LoadTestRecord { Status = LoadTestStatus.Running, DurationMinutes = 1, StartedAt = DateTime.UtcNow });
         Assert.That((await api.PutAsync<object>("api/load-test-mode", new { enabled = false })).StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
         Assert.That((await api.PutAsync<object>("api/load-test-mode/limits", Limit("agency", 2, 512))).StatusCode, Is.EqualTo(HttpStatusCode.Conflict));
 
+        platform.LoadGenerator.End(0);
         store.Update(test with { Status = LoadTestStatus.Completed });
         await SetLimitsAsync(api, Limit("agency", 2, 512));
     }

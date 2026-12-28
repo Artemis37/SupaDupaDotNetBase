@@ -1665,7 +1665,7 @@ git commit -m "Run the LoadTest service in its own Docker stack" -m "Co-Authored
 
 **Owns:** `@BR-admin-load-test-011`, `@BR-admin-load-test-012`, `@BR-admin-load-test-013`, `@BR-admin-load-test-014`, `@BR-admin-load-test-015`, `@BR-admin-load-test-018`, `@BR-admin-load-test-019`, `@BR-admin-load-test-020`, `@BR-admin-load-test-022`, `@BR-admin-load-test-023`, `@BR-admin-load-test-024`, `@BR-admin-load-test-025`, `@BR-admin-load-test-027` | `@ADR-admin-load-test-004`, `@ADR-admin-load-test-005`, `@ADR-admin-load-test-008`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Create `tests/IntegrationTests/LoadTestTests.cs`:
 
@@ -2054,7 +2054,7 @@ Modify `tests/IntegrationTests/Infrastructure/TestPlatform.cs`:
                  .ConfigurePrimaryHttpMessageHandler(() => new SilentApiHandler(Stacks));
 ```
 
-- [ ] **Step 2: Run them and see them fail**
+- [x] **Step 2: Run them and see them fail**
 
 ```bash
 dotnet test tests/IntegrationTests --filter "FullyQualifiedName~LoadTest"
@@ -2062,7 +2062,7 @@ dotnet test tests/IntegrationTests --filter "FullyQualifiedName~LoadTest"
 
 Expected: FAIL to build, `ILoadGenerator` doesn't exist.
 
-- [ ] **Step 3: Run k6 in its own container**
+- [x] **Step 3: Run k6 in its own container**
 
 Create `src/Services/LoadTest/LoadTest.Api/Services/K6Container.cs`:
 
@@ -2246,7 +2246,7 @@ public sealed class K6Container : ILoadGenerator
 }
 ```
 
-- [ ] **Step 4: Add the rules, the background check and the endpoints**
+- [x] **Step 4: Add the rules, the background check and the endpoints**
 
 Create `src/Services/LoadTest/LoadTest.Api/Services/LoadTestRunner.cs`:
 
@@ -2584,7 +2584,7 @@ Modify `src/Services/LoadTest/LoadTest.Api/Program.cs`:
  var app = builder.Build();
 ```
 
-- [ ] **Step 5: Run the tests and see them pass**
+- [x] **Step 5: Run the tests and see them pass**
 
 ```bash
 dotnet test tests/IntegrationTests --filter "FullyQualifiedName~LoadTest"
@@ -2592,7 +2592,7 @@ dotnet test tests/IntegrationTests --filter "FullyQualifiedName~LoadTest"
 
 Expected: PASS, 37 tests.
 
-- [ ] **Step 6: Real check: a full test, a stopped test and a crash**
+- [x] **Step 6: Real check: a full test, a stopped test and a crash**
 
 ```bash
 # ADMIN_USERNAME and ADMIN_PASSWORD: the admin login of the Lab page. Its defaults are in docker/manufacturer/docker-compose.yml.
@@ -2642,7 +2642,7 @@ Compare the first result with k6's own numbers: start another 1-minute test, run
 
 Turn the mode off again: `api PUT load-test-mode '{"enabled":false}'`.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add src/Services/LoadTest tests/IntegrationTests

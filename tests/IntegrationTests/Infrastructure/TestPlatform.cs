@@ -117,6 +117,7 @@ public sealed class TestPlatform : IAsyncDisposable
     public ServiceFactory<LoadTest.Api.Controllers.LoadTestsController> LoadTestApi { get; private set; }
     public ManufacturerOutage ManufacturerOutage { get; } = new();
     public FakeStacks Stacks { get; } = new();
+    public FakeLoadGenerator LoadGenerator { get; } = new();
 
     public ApiClient Identity(string? token = null) => new(IdentityApi.CreateClient(), token);
     public ApiClient Manufacturer(string? token = null) => new(ManufacturerApi.CreateClient(), token);
@@ -154,6 +155,7 @@ public sealed class TestPlatform : IAsyncDisposable
         return new(With(_common, settings), _ => Task.CompletedTask, services =>
         {
             services.AddSingleton<LoadTest.Api.Services.IStacks>(Stacks);
+            services.AddSingleton<LoadTest.Api.Services.ILoadGenerator>(LoadGenerator);
             services.AddHttpClient(LoadTest.Api.Services.ApiProbe.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => new SilentApiHandler(Stacks));
         });

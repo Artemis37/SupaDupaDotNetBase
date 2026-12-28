@@ -14,6 +14,9 @@ builder.Services.AddSingleton<IStacks, ComposeStacks>();
 builder.Services.AddSingleton<ModeSwitch>();
 builder.Services.AddSingleton<ApiProbe>();
 builder.Services.AddHttpClient(ApiProbe.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(3));
+builder.Services.AddSingleton<ILoadGenerator, K6Container>();
+builder.Services.AddSingleton<LoadTestRunner>();
+builder.Services.AddHostedService<LoadTestMonitor>();
 
 var app = builder.Build();
 
