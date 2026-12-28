@@ -5,6 +5,11 @@
       <Build />
     </Project>
   </Folder>
+  <Folder Name="/docker/loadtest/">
+    <Project Path="docker/loadtest/docker-compose.dcproj">
+      <Build />
+    </Project>
+  </Folder>
   <Folder Name="/docker/manufacturer/">
     <Project Path="docker/manufacturer/docker-compose.dcproj">
       <Build />

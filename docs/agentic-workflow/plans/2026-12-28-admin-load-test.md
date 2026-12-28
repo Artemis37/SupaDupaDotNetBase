@@ -1425,7 +1425,7 @@ git commit -m "Add the LoadTest service with load-test mode and hardware limits"
 
 **Owns:** `@ADR-admin-load-test-001`
 
-- [ ] **Step 1: See the check fail**
+- [x] **Step 1: See the check fail**
 
 ```bash
 docker compose -f docker/loadtest/docker-compose.yml config -q
@@ -1433,7 +1433,7 @@ docker compose -f docker/loadtest/docker-compose.yml config -q
 
 Expected: FAIL, no such file.
 
-- [ ] **Step 2: Write the image and the stack**
+- [x] **Step 2: Write the image and the stack**
 
 Create `src/Services/LoadTest/LoadTest.Api/Dockerfile`:
 
@@ -1580,7 +1580,7 @@ Modify `SupaDupaDotNetBase.slnx`:
      <Project Path="docker/manufacturer/docker-compose.dcproj">
 ```
 
-- [ ] **Step 3: Ask the user, then build and start it**
+- [x] **Step 3: Ask the user, then build and start it**
 
 The build downloads `docker:29-cli`.
 
@@ -1593,7 +1593,7 @@ MSYS_NO_PATHCONV=1 docker exec supadupa-loadtest-loadtest-1 ls /stacks /app/scri
 
 Expected: a Compose version, then `agency loadtest manufacturer` and `load-test.js stress.js`.
 
-- [ ] **Step 4: Real check: it only answers this computer, and only the admin**
+- [x] **Step 4: Real check: it only answers this computer, and only the admin**
 
 ```bash
 # ADMIN_USERNAME and ADMIN_PASSWORD: the admin login of the Lab page. Its defaults are in docker/manufacturer/docker-compose.yml.
@@ -1610,7 +1610,7 @@ api GET load-tests
 
 Expected: `8080/tcp -> 127.0.0.1:5107`; `401`; then `"state":"Off"` with 8 limits.
 
-- [ ] **Step 5: Real check: switch the stacks**
+- [x] **Step 5: Real check: switch the stacks**
 
 Tell the user first: all six APIs restart at least twice, and `sql-agency` too. Its data is kept.
 
@@ -1639,7 +1639,7 @@ Expected:
 
 `docker ps --filter name=obs-` shows the same uptime as before: the monitoring wasn't touched.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add docker/loadtest src/Services/LoadTest/LoadTest.Api/Dockerfile SupaDupaDotNetBase.slnx

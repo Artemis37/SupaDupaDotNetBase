@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Visual Studio Docker Compose project: set it as the startup project and press F5 to run the load test stack
+     (docker-compose.yml in this folder) with the debugger attached. -->
+<Project ToolsVersion="15.0" Sdk="Microsoft.Docker.Sdk">
+  <PropertyGroup Label="Globals">
+    <ProjectVersion>2.1</ProjectVersion>
+    <DockerTargetOS>Linux</DockerTargetOS>
+    <!-- Same stack name as the "name:" in docker-compose.yml, so VS and `docker compose` share containers and the database volume. -->
+    <DockerComposeProjectName>supadupa-loadtest</DockerComposeProjectName>
+    <DockerPublishLocally>False</DockerPublishLocally>
+    <ProjectGuid>{5C0E7B32-94AD-4F1B-A6D8-2B7E1C93F4A6}</ProjectGuid>
+    <DockerLaunchAction>LaunchBrowser</DockerLaunchAction>
+    <DockerServiceName>loadtest</DockerServiceName>
+    <DockerServiceUrl>http://localhost:5107/swagger</DockerServiceUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="docker-compose.yml" />
+  </ItemGroup>
+</Project>
