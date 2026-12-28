@@ -1,6 +1,6 @@
 ---
 doc-id: 2026-12-28-admin-load-test
-status: draft
+status: ready
 ---
 
 # Technical Design: Load tests from the admin portal
@@ -26,6 +26,7 @@ Turning load-test mode on restarts Identity, Manufacturer and Agency, so none of
 ### Non-Goals
 
 - Everything in the spec's Out of Scope.
+- Controlling the observability stack. LoadTest acts only on the `manufacturer` and `agency` stacks and its own load generator. It never starts, stops or changes monitoring.
 - Resilience patterns. New problems go into `known-problems.md`, like before.
 
 ## 2. Context & High-Level Architecture
@@ -123,8 +124,8 @@ All in `src/Services/LoadTest/LoadTest.Api`, one project like Sync, Sales and Pa
 1. Refuse unless the mode is on, no test is running, and Identity, Manufacturer and Agency answer within 3 seconds.
 2. Save the test together with the limits read from the running containers, then create and start the load generator.
 3. *Preparing* while the test accounts are created, then *Running*.
-4. When the container ends, its exit code decides: 0 or 99 is *Completed*, 103 is *Stopped*, and so is a load generator that had to be stopped by force because it ignored a stop request for 5 seconds. Anything else is *Failed* with the last lines of its log or "ran out of memory". A test without a container, for example after a restart, is also *Failed*. The last live numbers are kept.
-5. Ask Sync whether a sync started or finished during the test. If Sync doesn't answer, the result says *Unknown*.
+4. When the container ends, its exit code decides: 0 or 99 is *Completed*, 103 is *Stopped*, and so is a load generator that had to be stopped by force because it ignored a stop request for 5 seconds. Anything else is *Failed* with the last lines of its log or "ran out of memory". A test without a container, for example after a restart, is also *Failed*. The last live numbers are kept. A load generator that is still there 4 minutes after its planned end is stopped by force, and the test is *Failed*.
+5. Ask Sync whether a sync overlapped the test. The result says *Unknown* if Sync doesn't answer, or if its latest sync began before the test and never finished: that one may be busy or stuck (known problem 15).
 
 **What the numbers mean**
 
