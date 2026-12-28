@@ -1,7 +1,8 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ConfigService } from './config.service';
+import { SKIP_REQUEST_LOG } from './request-log.service';
 import {
   AgencyDto,
   ApiResponse,
@@ -15,10 +16,15 @@ import {
   LoginRequest,
   LoginResponse,
   ManufacturerDto,
+  OrderDto,
   PagedResult,
+  PaymentDto,
+  PaymentMode,
   RegisterRequest,
   RegisterResponse,
   ServiceName,
+  SyncRunDto,
+  SyncStatusDto,
   TransactionDto,
   TransactionType,
   VehicleDto,
@@ -162,15 +168,59 @@ export class ApiService {
     return this.send<PagedResult<TransactionDto>>('GET', 'agency', '/api/transactions', undefined, query);
   }
 
+  // ---------- Admin: sync job, mock data, payment behaviour ----------
+  /** Polled by the Lab page, so it stays out of the request log. */
+  getSyncStatus() {
+    return this.send<SyncStatusDto>('GET', 'sync', '/api/sync', undefined, undefined, new HttpContext().set(SKIP_REQUEST_LOG, true));
+  }
+
+  runSync() {
+    return this.send<SyncRunDto>('POST', 'sync', '/api/sync/run', {});
+  }
+
+  startSyncJob() {
+    return this.send<unknown>('POST', 'sync', '/api/sync/start', {});
+  }
+
+  stopSyncJob() {
+    return this.send<unknown>('POST', 'sync', '/api/sync/stop', {});
+  }
+
+  createMockVehicles(count: number) {
+    return this.send<number>('POST', 'manufacturer', '/api/mock-data/vehicles', { count });
+  }
+
+  getPaymentMode() {
+    return this.send<PaymentMode>('GET', 'payment', '/api/payment-mode');
+  }
+
+  setPaymentMode(mode: PaymentMode) {
+    return this.send<PaymentMode>('PUT', 'payment', '/api/payment-mode', { mode });
+  }
+
+  // ---------- Sales & Payment ----------
+  createOrder(body: { importedVehicleId: number; customerId: number; amount: number }) {
+    return this.send<OrderDto>('POST', 'sales', '/api/orders', body);
+  }
+
+  getOrders() {
+    return this.send<OrderDto[]>('GET', 'sales', '/api/orders');
+  }
+
+  getPayments() {
+    return this.send<PaymentDto[]>('GET', 'payment', '/api/payments');
+  }
+
   // ---------- plumbing ----------
 
   /** Sends a request and unwraps `data` from the ApiResponse envelope; throws ApiError on failure. */
-  private async send<T>(method: string, service: ServiceName, path: string, body?: unknown, query?: Params): Promise<T> {
+  private async send<T>(method: string, service: ServiceName, path: string, body?: unknown, query?: Params, context?: HttpContext): Promise<T> {
     try {
       const response = await firstValueFrom(
         this.http.request<ApiResponse<T>>(method, this.config.url(service, path), {
           body: body === undefined ? null : body,
           params: toParams(query),
+          context,
         }),
       );
       if (response && response.success === false) {

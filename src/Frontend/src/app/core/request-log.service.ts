@@ -1,3 +1,4 @@
+import { HttpContextToken } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
 
 export interface RequestLogEntry {
@@ -14,6 +15,9 @@ export interface RequestLogEntry {
 const MAX_ENTRIES = 100;
 
 /** Every HTTP call the UI makes, newest first, for the request log panel. */
+/** Set on calls that repeat by themselves (polling), so they don't fill the request log. */
+export const SKIP_REQUEST_LOG = new HttpContextToken<boolean>(() => false);
+
 @Injectable({ providedIn: 'root' })
 export class RequestLogService {
   private nextId = 1;

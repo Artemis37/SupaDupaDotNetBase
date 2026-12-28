@@ -30,7 +30,7 @@ export class AgencyPage {
   private readonly session = inject(SessionService);
 
   protected readonly vehicleTypes: VehicleType[] = ['Car', 'Motorcycle'];
-  protected readonly inventoryStatuses: ImportedVehicleStatus[] = ['InStock', 'Sold'];
+  protected readonly inventoryStatuses: ImportedVehicleStatus[] = ['InStock', 'Reserved', 'Sold'];
   protected readonly transactionTypes: TransactionType[] = ['Import', 'Sale'];
 
   // Profile

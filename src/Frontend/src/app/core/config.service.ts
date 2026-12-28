@@ -6,12 +6,15 @@ export type BaseUrls = Record<ServiceName, string>;
 
 /**
  * Defaults go through the dev-server proxy (proxy.conf.json), which forwards to the services'
- * http ports 5101/5102/5103 — the same ports for `dotnet run --launch-profile http` and docker compose.
+ * http ports 5101 to 5106 — the same ports for `dotnet run --launch-profile http` and docker compose.
  */
 export const DEFAULT_BASE_URLS: BaseUrls = {
   identity: '/svc/identity',
   manufacturer: '/svc/manufacturer',
   agency: '/svc/agency',
+  sync: '/svc/sync',
+  sales: '/svc/sales',
+  payment: '/svc/payment',
 };
 
 const STORAGE_KEY = 'supadupa.baseUrls';

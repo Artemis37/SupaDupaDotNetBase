@@ -13,5 +13,20 @@
     "target": "http://localhost:5103",
     "pathRewrite": { "^/svc/agency": "" },
     "changeOrigin": true
+  },
+  "/svc/sync": {
+    "target": "http://localhost:5104",
+    "pathRewrite": { "^/svc/sync": "" },
+    "changeOrigin": true
+  },
+  "/svc/sales": {
+    "target": "http://localhost:5105",
+    "pathRewrite": { "^/svc/sales": "" },
+    "changeOrigin": true
+  },
+  "/svc/payment": {
+    "target": "http://localhost:5106",
+    "pathRewrite": { "^/svc/payment": "" },
+    "changeOrigin": true
   }
 }

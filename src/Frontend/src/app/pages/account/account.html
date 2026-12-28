@@ -75,11 +75,14 @@
 
 <section class="card">
   <h2>Service URLs</h2>
-  <p class="muted">The defaults go through the dev-server proxy to <code>http://localhost:5101/5102/5103</code>. You can point them at the services directly instead (CORS allows any origin in Development), e.g. <code>https://localhost:7102</code>.</p>
+  <p class="muted">The defaults go through the dev-server proxy to <code>http://localhost:5101</code> to <code>5106</code>. You can point them at the services directly instead (CORS allows any origin in Development), e.g. <code>https://localhost:7102</code>.</p>
   <form class="inline-form" (ngSubmit)="saveUrls()">
     <label>Identity <input name="identity" [(ngModel)]="urls.identity" /></label>
     <label>Manufacturer <input name="manufacturer" [(ngModel)]="urls.manufacturer" /></label>
     <label>Agency <input name="agency" [(ngModel)]="urls.agency" /></label>
+    <label>Sync <input name="sync" [(ngModel)]="urls.sync" /></label>
+    <label>Sales <input name="sales" [(ngModel)]="urls.sales" /></label>
+    <label>Payment <input name="payment" [(ngModel)]="urls.payment" /></label>
     <button type="submit">Save</button>
     <button type="button" class="btn-secondary" (click)="resetUrls()">Reset</button>
   </form>

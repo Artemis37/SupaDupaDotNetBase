@@ -275,6 +275,13 @@ button:disabled {
   font-size: 12px;
 }
 
+.button-row,
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* ---------- alerts & badges ---------- */
 .alert {
   border-radius: 6px;
@@ -316,16 +323,25 @@ button:disabled {
 .badge[data-status='Available'],
 .badge[data-status='InStock'],
 .badge[data-status='Accepted'],
+.badge[data-status='Succeeded'],
+.badge[data-status='Completed'],
+.badge[data-status='Charged'],
 .badge[data-status='Sale'] {
   background: var(--ok-soft);
   color: var(--ok);
 }
 
+.badge[data-role='Admin'],
+.badge[data-status='Running'],
+.badge[data-status='Stopped'],
+.badge[data-status='Reserved'],
 .badge[data-status='Pending'] {
   background: var(--warn-soft);
   color: var(--warn);
 }
 
+.badge[data-status='Failed'],
+.badge[data-status='Declined'],
 .badge[data-status='Rejected'] {
   background: var(--danger-soft);
   color: var(--danger);

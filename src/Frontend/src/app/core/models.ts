@@ -1,12 +1,12 @@
 // Shapes of the SupaDupa APIs. Enums are serialized as strings (JsonStringEnumConverter).
 
-export type ServiceName = 'identity' | 'manufacturer' | 'agency';
+export type ServiceName = 'identity' | 'manufacturer' | 'agency' | 'sync' | 'sales' | 'payment';
 
-export type AccountRole = 'Manufacturer' | 'Agency';
+export type AccountRole = 'Manufacturer' | 'Agency' | 'Admin';
 export type VehicleType = 'Motorcycle' | 'Car';
 export type VehicleStatus = 'Available' | 'Sold';
 export type BuyRequestStatus = 'Pending' | 'Accepted' | 'Rejected';
-export type ImportedVehicleStatus = 'InStock' | 'Sold';
+export type ImportedVehicleStatus = 'InStock' | 'Reserved' | 'Sold';
 export type TransactionType = 'Import' | 'Sale';
 
 export interface ApiResponse<T> {
@@ -187,4 +187,54 @@ export interface TransactionDto {
   buyRequestId: number | null;
   customerId: number | null;
   customerName: string | null;
+}
+
+// ---- Sync ----
+export type SyncTrigger = 'Manual' | 'Schedule';
+export type SyncRunStatus = 'Running' | 'Succeeded' | 'Failed' | 'Stopped';
+
+export interface SyncRunDto {
+  id: number;
+  trigger: SyncTrigger;
+  status: SyncRunStatus;
+  startedAt: string;
+  finishedAt: string | null;
+  vehiclesRead: number;
+  error: string | null;
+}
+
+export interface SyncStatusDto {
+  enabled: boolean;
+  /** "hh:mm:ss" */
+  interval: string;
+  nextRunAt: string | null;
+  vehicleCount: number;
+  recentRuns: SyncRunDto[];
+}
+
+// ---- Sales ----
+export type OrderStatus = 'Pending' | 'Completed' | 'Failed';
+
+export interface OrderDto {
+  id: number;
+  importedVehicleId: number;
+  customerId: number;
+  amount: number;
+  status: OrderStatus;
+  paymentId: number | null;
+  failureReason: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
+// ---- Payment ----
+export type PaymentStatus = 'Charged' | 'Declined';
+export type PaymentMode = 'Approve' | 'Decline' | 'Slow' | 'ChargeThenHang';
+
+export interface PaymentDto {
+  id: number;
+  orderId: number;
+  amount: number;
+  status: PaymentStatus;
+  createdAt: string;
 }
