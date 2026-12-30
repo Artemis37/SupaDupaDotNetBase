@@ -12,6 +12,8 @@ flowchart LR
     E --> K["🖥️ Kibana"]
 ```
 
+🛠️ **How is this set up?** 👉 [How logs get from your API to Kibana](logging-setup.html), step by step.
+
 | | Question it answers | Go to |
 |---|---|---|
 | 📄 **Logs** | What happened? | [Logs](#-logs) |
@@ -82,7 +84,7 @@ One request, step by step, through every service and SQL query.
 Numbers over time: open requests, memory, CPU, response time.
 👉 [Example: why did it wait?](kibana-guide.html#metrics) · 🖥️ [Hardware use dashboard](http://localhost:15601/app/dashboards#/view/hardware-use)
 
-> The guide is an HTML file. Open it in a browser; GitHub shows only its source.
+> The guides are HTML files. Open them in a browser; GitHub shows only their source.
 
 ## ⚙️ Settings
 
