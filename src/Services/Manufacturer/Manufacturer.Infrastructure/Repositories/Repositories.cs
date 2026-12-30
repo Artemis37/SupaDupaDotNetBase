@@ -4,6 +4,7 @@ using Manufacturer.Domain.ReadModels;
 using Manufacturer.Domain.Repositories;
 using Manufacturer.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Shared.Application.Market;
 using Shared.Infrastructure.Data;
 
 namespace Manufacturer.Infrastructure.Repositories
@@ -209,6 +210,53 @@ namespace Manufacturer.Infrastructure.Repositories
                 .Include(v => v.Variant)
                     .ThenInclude(variant => variant!.Model)
                         .ThenInclude(model => model!.Manufacturer);
+        }
+    }
+
+    public class MarketRepository : IMarketRepository
+    {
+        private readonly ManufacturerDbContext _context;
+
+        public MarketRepository(ManufacturerDbContext context)
+        {
+            _context = context;
+        }
+
+        // @BR-dashboard-004 @BR-dashboard-007 @ADR-dashboard-005
+        public Task<List<CompanySales>> GetSalesAsync(SalesPeriod period)
+        {
+            var requests = _context.BuyRequests.Where(r => r.Status == BuyRequestStatus.Accepted);
+
+            if (period.From is { } from)
+            {
+                requests = requests.Where(r => r.DecidedAt >= from);
+            }
+
+            if (period.Until is { } until)
+            {
+                requests = requests.Where(r => r.DecidedAt < until);
+            }
+
+            var sales =
+                from request in requests
+                join item in _context.BuyRequestItems on request.Id equals item.BuyRequestId
+                group item by request.ManufacturerId into sold
+                select new { ManufacturerId = sold.Key, Vehicles = sold.Count(), Value = sold.Sum(i => i.UnitPrice) };
+
+            return sales
+                .Join(_context.Manufacturers, s => s.ManufacturerId, m => m.Id, (s, m) => new CompanySales(m.Name, s.Vehicles, s.Value))
+                .ToListAsync();
+        }
+
+        // @BR-dashboard-010
+        public Task<List<CompanyStock>> GetStockAsync()
+        {
+            return _context.Vehicles
+                .Where(v => v.Status == VehicleStatus.Available)
+                .GroupBy(v => v.ManufacturerId)
+                .Select(stock => new { ManufacturerId = stock.Key, Vehicles = stock.Count() })
+                .Join(_context.Manufacturers, s => s.ManufacturerId, m => m.Id, (s, m) => new CompanyStock(m.Name, s.Vehicles))
+                .ToListAsync();
         }
     }
 

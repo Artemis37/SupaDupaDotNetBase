@@ -21,6 +21,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IVehicleVariantRepository, VehicleVariantRepository>();
         services.AddScoped<IVehicleRepository, VehicleRepository>();
         services.AddScoped<IBuyRequestRepository, BuyRequestRepository>();
+        services.AddScoped<IMarketRepository, MarketRepository>();
 
         return services;
     }

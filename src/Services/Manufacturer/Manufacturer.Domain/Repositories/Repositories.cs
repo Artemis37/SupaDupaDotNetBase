@@ -2,6 +2,7 @@ using Manufacturer.Domain.Enums;
 using Manufacturer.Domain.Models;
 using Manufacturer.Domain.ReadModels;
 using Shared.Application.Interfaces;
+using Shared.Application.Market;
 
 namespace Manufacturer.Domain.Repositories
 {
@@ -50,6 +51,14 @@ namespace Manufacturer.Domain.Repositories
 
         /// <summary>Up to <paramref name="take"/> tracked available vehicles of the variant (oldest first), with details loaded.</summary>
         Task<List<Vehicle>> GetAvailableByVariantAsync(int variantId, int take);
+    }
+
+    /// <summary>Figures of every manufacturer, whoever asks. Manufacturers with nothing to count are left out.</summary>
+    public interface IMarketRepository
+    {
+        Task<List<CompanySales>> GetSalesAsync(SalesPeriod period);
+
+        Task<List<CompanyStock>> GetStockAsync();
     }
 
     public interface IBuyRequestRepository : IRepository<BuyRequest>
