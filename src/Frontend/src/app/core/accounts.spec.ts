@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { addSession, forget, readStored, select, selectedSession, withChoicesOf } from './accounts.ts';
+import { addSession, firstSession, forget, readStored, select, selectedSession, withChoicesOf } from './accounts.ts';
 import type { Area, Session, StoredAccounts } from './accounts.ts';
 
 const account = (username: string, role: Session['role'], token = `${username}-token`): Session => ({
@@ -153,5 +153,18 @@ describe('reading the stored accounts', () => {
     const state = readStored({ sessions: [null, {}, { ...hanoi, role: 'Pirate' }, { ...saigon, token: 5 }, toyota], selected: null });
 
     assert.deepEqual(state, { sessions: [toyota], selected: {} });
+  });
+});
+
+// @BR-dashboard-001 @ADR-dashboard-006
+describe('an account for the dashboard', () => {
+  it('is the first one with a valid login, whatever its role', () => {
+    assert.equal(firstSession(all, () => true), toyota);
+    assert.equal(firstSession(all, (s) => s.role !== 'Manufacturer'), hanoi);
+    assert.equal(firstSession({ sessions: [admin], selected: {} }, () => true), admin);
+  });
+
+  it('is nobody when every login has expired', () => {
+    assert.equal(firstSession(all, () => false), null);
   });
 });

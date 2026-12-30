@@ -8,7 +8,7 @@ import { StatusComponent } from './status';
 
 let nextId = 0;
 
-/** Logs in to an account for one area, or registers a new one and logs in to it. */
+/** Logs in to an account for one area, or registers a new one and logs in to it. Without an area any account can log in. */
 @Component({
   selector: 'app-sign-in',
   imports: [FormsModule, StatusComponent],
@@ -34,14 +34,18 @@ let nextId = 0;
   `,
 })
 export class SignInComponent implements OnInit {
-  readonly area = input.required<Area>();
+  readonly area = input<Area>();
   readonly username = input('');
   readonly done = output<void>();
 
   readonly action = new Action();
   protected readonly ruleId = `password-rule-${++nextId}`;
   protected readonly mode = signal<'login' | 'register'>('login');
-  protected readonly canRegister = computed(() => AREA_ROLE[this.area()] !== 'Admin');
+  private readonly role = computed(() => {
+    const area = this.area();
+    return area ? AREA_ROLE[area] : null;
+  });
+  protected readonly canRegister = computed(() => this.role() !== null && this.role() !== 'Admin');
   protected form = { username: '', password: '', confirmPassword: '' };
 
   private readonly api = inject(ApiFactory).for(null);
@@ -64,16 +68,16 @@ export class SignInComponent implements OnInit {
   protected async submit(): Promise<void> {
     const { username, password, confirmPassword } = this.form;
     const area = this.area();
-    const role = AREA_ROLE[area];
+    const role = this.role();
 
     await this.action.run(async () => {
-      if (this.mode() === 'register') {
+      if (role && this.mode() === 'register') {
         await this.api.register({ username, password, confirmPassword, role });
         this.mode.set('login'); // if only the login fails now, registering again would too
       }
       const login = await this.api.login({ username, password });
       // @BR-platform-ui-019
-      if (login.role !== role) {
+      if (role && login.role !== role) {
         throw new ApiError(`This area needs an account with the role ${role.toLowerCase()}. ${username} has the role ${login.role.toLowerCase()}.`, 0);
       }
       // @BR-platform-ui-021

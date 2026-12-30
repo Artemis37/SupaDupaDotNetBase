@@ -28,6 +28,11 @@ export class SessionService {
     return this.state().sessions.filter((s) => s.role === role);
   }
 
+  /** An account of any role with a login that still works. */
+  anyValid(): Session | null {
+    return stored.firstSession(this.state(), (session) => !this.isExpired(session));
+  }
+
   /** Adds or refreshes a login. `area` uses it right away, and so do areas of its role without an account. */
   add(username: string, login: LoginResponse, area?: Area): void {
     const session: Session = {

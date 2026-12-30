@@ -75,6 +75,12 @@ export function selectedSession(s: StoredAccounts, area: Area): Session | null {
   return s.sessions.find((session) => session.username === s.selected[area]) ?? null;
 }
 
+// @BR-dashboard-001 @ADR-dashboard-006
+/** The first account with a valid login, whatever its role. For figures that are the same for everyone. */
+export function firstSession(s: StoredAccounts, isValid: (session: Session) => boolean): Session | null {
+  return s.sessions.find(isValid) ?? null;
+}
+
 /** Keeps the choices that point to an account with the role of the area. */
 function fitting(sessions: Session[], selected: Record<string, unknown>): Partial<Record<Area, string>> {
   return Object.fromEntries(AREAS.filter((area) => fits(sessions, area, selected[area])).map((area) => [area, selected[area]]));

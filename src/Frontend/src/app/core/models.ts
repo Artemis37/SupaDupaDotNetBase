@@ -258,6 +258,19 @@ export interface LoadTestOverviewDto {
   tests: LoadTestDto[];
 }
 
+// ---- Figures about all companies (Agency and Manufacturer) ----
+export interface MarketSalesDto {
+  vehiclesSold: number;
+  salesValue: number;
+  /** The 5 that sold the most vehicles, best first. */
+  top: { name: string; vehiclesSold: number; salesValue: number }[];
+}
+
+export interface MarketStockDto {
+  name: string;
+  vehiclesInStock: number;
+}
+
 // ---- Sales ----
 export type OrderStatus = 'Pending' | 'Completed' | 'Failed';
 

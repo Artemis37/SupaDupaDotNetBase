@@ -13,6 +13,8 @@ const SHOW_LOG_KEY = 'supadupa.showRequestLog';
 })
 export class App {
   protected readonly areas = [
+    // @BR-dashboard-002
+    { path: 'dashboard', label: 'Dashboard' },
     { path: 'manufacturer', label: 'Manufacturer' },
     { path: 'agency', label: 'Agency' },
     { path: 'lab', label: 'Lab' },

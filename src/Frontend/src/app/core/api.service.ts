@@ -21,6 +21,8 @@ import {
   LoginRequest,
   LoginResponse,
   ManufacturerDto,
+  MarketSalesDto,
+  MarketStockDto,
   OrderDto,
   OrderStatus,
   PagedResult,
@@ -83,6 +85,9 @@ export class ApiError extends Error {
     return new ApiError(fallback, error.status, null, problem?.errors ?? null);
   }
 }
+
+/** The services that know what their companies sold and have in stock. */
+export type MarketSide = Extract<ServiceName, 'agency' | 'manufacturer'>;
 
 type Params = Record<string, string | number | boolean | number[] | null | undefined>;
 
@@ -286,6 +291,16 @@ export class ApiService {
     return this.send<PaymentDto[]>('GET', 'payment', '/api/payments');
   }
 
+  // ---------- Figures about all companies ----------
+  /** Without a month it is the whole year, and without a year all time. */
+  getMarketSales(side: MarketSide, period: { year: number | null; month: number | null }) {
+    return this.send<MarketSalesDto>('GET', side, '/api/market/sales', undefined, period);
+  }
+
+  getMarketStock(side: MarketSide) {
+    return this.send<MarketStockDto[]>('GET', side, '/api/market/stock');
+  }
+
   // ---------- plumbing ----------
 
   /** Sends a request and unwraps `data` from the ApiResponse envelope; throws ApiError on failure. */
@@ -339,6 +354,15 @@ export function provideApi(area: Area): Provider {
   return {
     provide: ApiService,
     useFactory: () => inject(ApiFactory).for(inject(SessionService).selected(area)?.token ?? null),
+  };
+}
+
+// @ADR-dashboard-006
+/** An ApiService for whichever account has a valid login at the moment it is created. */
+export function provideApiOfAnyAccount(): Provider {
+  return {
+    provide: ApiService,
+    useFactory: () => inject(ApiFactory).for(inject(SessionService).anyValid()?.token ?? null),
   };
 }
 
