@@ -26,10 +26,16 @@ namespace Manufacturer.Infrastructure.Repositories
         {
         }
 
-        public Task<bool> NameExistsAsync(Guid manufacturerId, string name)
+        public Task<bool> NameExistsAsync(Guid manufacturerId, string name, int? exceptModelId = null)
         {
+            // @BR-platform-ui-005: the query filter leaves out deleted models, so their names are free again.
             var lowered = name.ToLower();
-            return Set.AnyAsync(m => m.ManufacturerId == manufacturerId && m.Name.ToLower() == lowered);
+            return Set.AnyAsync(m => m.ManufacturerId == manufacturerId && m.Id != exceptModelId && m.Name.ToLower() == lowered);
+        }
+
+        public Task<int> CountVariantsAsync(int modelId)
+        {
+            return Context.VehicleVariants.CountAsync(v => v.ModelId == modelId);
         }
 
         public Task<List<VehicleModel>> GetByManufacturerAsync(Guid manufacturerId)
@@ -69,6 +75,11 @@ namespace Manufacturer.Infrastructure.Repositories
                 .GroupBy(v => v.VariantId)
                 .Select(g => new { VariantId = g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.VariantId, x => x.Count);
+        }
+
+        public Task<int> CountVehiclesAsync(int variantId)
+        {
+            return Context.Vehicles.CountAsync(v => v.VariantId == variantId);
         }
 
         public async Task<(List<CatalogEntry> Items, int TotalCount)> GetCatalogAsync(

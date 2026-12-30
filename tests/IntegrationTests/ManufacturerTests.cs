@@ -19,6 +19,7 @@ public class ManufacturerTests
     [OneTimeTearDown]
     public async Task OneTimeTearDown() => await _platform.DisposeAsync();
 
+    // @BR-platform-ui-001 @BR-platform-ui-010
     [Test]
     public async Task Manufacturer_manages_models_variants_and_vehicle_stock()
     {
@@ -225,5 +226,247 @@ public class ManufacturerTests
 
         var afterSale = await client.GetAsync<PagedResult<CatalogItemDto>>($"api/catalog?searchText={modelName}");
         Assert.That(afterSale.Data.Items, Is.Empty);
+    }
+
+    // @BR-platform-ui-001
+    [Test]
+    public async Task A_model_can_be_renamed_and_retyped()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync();
+        var stock = await _platform.AddStockAsync(manufacturer, vehicleCount: 0, modelName: "Vios");
+        var client = _platform.Manufacturer(manufacturer.Token);
+
+        var update = await client.PutAsync<object>($"api/models/{stock.ModelId}", new { name = "Vios 2027", type = VehicleType.Motorcycle });
+
+        Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.OK), update.Message);
+        var model = await GetModelAsync(client, stock.ModelId);
+        Assert.That(model.Name, Is.EqualTo("Vios 2027"));
+        Assert.That(model.Type, Is.EqualTo(VehicleType.Motorcycle));
+    }
+
+    // @BR-platform-ui-005
+    [Test]
+    public async Task A_model_name_is_unique_within_the_manufacturer_ignoring_case()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync();
+        var atlas = await _platform.AddStockAsync(manufacturer, vehicleCount: 0, modelName: "atlas");
+        var boreal = await _platform.AddStockAsync(manufacturer, vehicleCount: 0, modelName: "Boreal");
+        var client = _platform.Manufacturer(manufacturer.Token);
+
+        var sameModel = await client.PutAsync<object>($"api/models/{atlas.ModelId}", new { name = "Atlas", type = VehicleType.Car });
+        var taken = await client.PutAsync<object>($"api/models/{boreal.ModelId}", new { name = "ATLAS", type = VehicleType.Car });
+
+        Assert.That(sameModel.StatusCode, Is.EqualTo(HttpStatusCode.OK), sameModel.Message);
+        Assert.That(taken.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(taken.Message, Does.Contain("already exists"));
+        Assert.That((await GetModelAsync(client, atlas.ModelId)).Name, Is.EqualTo("Atlas"));
+        Assert.That((await GetModelAsync(client, boreal.ModelId)).Name, Is.EqualTo("Boreal"));
+    }
+
+    // @BR-platform-ui-005
+    [Test]
+    public async Task The_name_of_a_deleted_model_can_be_used_again()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync();
+        var client = _platform.Manufacturer(manufacturer.Token);
+        var first = await client.PostAsync<int>("api/models", new { name = "Comet", type = VehicleType.Car });
+
+        var delete = await client.DeleteAsync<object>($"api/models/{first.Data}");
+        var again = await client.PostAsync<int>("api/models", new { name = "Comet", type = VehicleType.Car });
+
+        Assert.That(delete.StatusCode, Is.EqualTo(HttpStatusCode.OK), delete.Message);
+        Assert.That(again.StatusCode, Is.EqualTo(HttpStatusCode.OK), again.Message);
+    }
+
+    // @BR-platform-ui-003 @ADR-platform-ui-005
+    [Test]
+    public async Task A_model_with_variants_cannot_be_deleted()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync();
+        var stock = await _platform.AddStockAsync(manufacturer, vehicleCount: 0);
+        var client = _platform.Manufacturer(manufacturer.Token);
+        var second = await client.PostAsync<int>($"api/models/{stock.ModelId}/variants", new { name = "Sport", price = 1_000 });
+
+        var withTwo = await client.DeleteAsync<object>($"api/models/{stock.ModelId}");
+        await client.DeleteAsync<object>($"api/models/{stock.ModelId}/variants/{second.Data}");
+        var withOne = await client.DeleteAsync<object>($"api/models/{stock.ModelId}");
+        await client.DeleteAsync<object>($"api/models/{stock.ModelId}/variants/{stock.VariantId}");
+        var withNone = await client.DeleteAsync<object>($"api/models/{stock.ModelId}");
+
+        Assert.That(withTwo.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(withTwo.Message, Is.EqualTo("Model has 2 variants and can't be deleted"));
+        Assert.That(withOne.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(withOne.Message, Is.EqualTo("Model has 1 variant and can't be deleted"));
+        Assert.That(withNone.StatusCode, Is.EqualTo(HttpStatusCode.OK), withNone.Message);
+        var models = await client.GetAsync<List<VehicleModelDto>>("api/models");
+        Assert.That(models.Data.Any(m => m.Id == stock.ModelId), Is.False);
+    }
+
+    // @BR-platform-ui-006
+    [Test]
+    public async Task A_new_variant_price_applies_only_to_later_purchases()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync();
+        var agency = await _platform.RegisterAsync(AccountRole.Agency);
+        var stock = await _platform.AddStockAsync(manufacturer, vehicleCount: 2, price: 25_000m);
+        var client = _platform.Manufacturer(manufacturer.Token);
+        var buyer = _platform.Manufacturer(agency.Token);
+        var variantUrl = $"api/models/{stock.ModelId}/variants/{stock.VariantId}";
+
+        var before = await buyer.PostAsync<BuyRequestDto>("api/buy-requests", new { variantId = stock.VariantId, quantity = 1 });
+        var update = await client.PutAsync<object>(variantUrl, new { name = "Facelift", price = 27_000 });
+        var after = await buyer.PostAsync<BuyRequestDto>("api/buy-requests", new { variantId = stock.VariantId, quantity = 1 });
+
+        Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.OK), update.Message);
+        Assert.That(after.Data.TotalAmount, Is.EqualTo(27_000m));
+        var received = await client.GetAsync<PagedResult<BuyRequestDto>>("api/buy-requests");
+        var older = received.Data.Items.Single(r => r.Id == before.Data.Id);
+        Assert.That(older.TotalAmount, Is.EqualTo(25_000m));
+        Assert.That(older.Vehicles.Single().UnitPrice, Is.EqualTo(25_000m));
+        Assert.That((await GetModelAsync(client, stock.ModelId)).Variants.Single().Name, Is.EqualTo("Facelift"));
+    }
+
+    [Test]
+    public async Task A_variant_price_cannot_be_corrected_to_zero()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync();
+        var stock = await _platform.AddStockAsync(manufacturer, vehicleCount: 0, price: 25_000m);
+        var client = _platform.Manufacturer(manufacturer.Token);
+
+        var update = await client.PutAsync<object>($"api/models/{stock.ModelId}/variants/{stock.VariantId}", new { name = "Free", price = 0 });
+
+        Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(update.ErrorCode, Is.EqualTo(ErrorCodes.VALIDATION_FAILED));
+        Assert.That((await GetModelAsync(client, stock.ModelId)).Variants.Single().Price, Is.EqualTo(25_000m));
+    }
+
+    // @BR-platform-ui-004 @ADR-platform-ui-005
+    [Test]
+    public async Task A_variant_with_a_sold_vehicle_cannot_be_deleted()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync();
+        var agency = await _platform.RegisterAsync(AccountRole.Agency);
+        var stock = await _platform.AddStockAsync(manufacturer, vehicleCount: 1);
+        await _platform.Manufacturer(agency.Token).PostAsync<BuyRequestDto>("api/buy-requests", new { variantId = stock.VariantId, quantity = 1 });
+        var client = _platform.Manufacturer(manufacturer.Token);
+
+        var delete = await client.DeleteAsync<object>($"api/models/{stock.ModelId}/variants/{stock.VariantId}");
+
+        Assert.That(delete.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(delete.Message, Is.EqualTo("Variant has 1 vehicle and can't be deleted"));
+        Assert.That((await GetModelAsync(client, stock.ModelId)).Variants.Single().Id, Is.EqualTo(stock.VariantId));
+    }
+
+    // @BR-platform-ui-004
+    [Test]
+    public async Task A_variant_whose_only_vehicle_was_deleted_can_be_deleted()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync();
+        var stock = await _platform.AddStockAsync(manufacturer, vehicleCount: 1);
+        var client = _platform.Manufacturer(manufacturer.Token);
+        await client.DeleteAsync<object>($"api/vehicles/{stock.VehicleIds[0]}");
+
+        var delete = await client.DeleteAsync<object>($"api/models/{stock.ModelId}/variants/{stock.VariantId}");
+
+        Assert.That(delete.StatusCode, Is.EqualTo(HttpStatusCode.OK), delete.Message);
+        Assert.That((await GetModelAsync(client, stock.ModelId)).Variants, Is.Empty);
+    }
+
+    [Test]
+    public async Task A_variant_is_only_found_under_its_own_model()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync();
+        var stock = await _platform.AddStockAsync(manufacturer, vehicleCount: 0);
+        var otherModel = await _platform.AddStockAsync(manufacturer, vehicleCount: 0);
+        var client = _platform.Manufacturer(manufacturer.Token);
+        var wrongUrl = $"api/models/{otherModel.ModelId}/variants/{stock.VariantId}";
+
+        var update = await client.PutAsync<object>(wrongUrl, new { name = "Moved", price = 1 });
+        var delete = await client.DeleteAsync<object>(wrongUrl);
+
+        Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(update.Message, Is.EqualTo("Variant not found"));
+        Assert.That(delete.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(delete.Message, Is.EqualTo("Variant not found"));
+        Assert.That((await GetModelAsync(client, stock.ModelId)).Variants.Single().Price, Is.EqualTo(stock.Price));
+    }
+
+    // @BR-platform-ui-001
+    [Test]
+    public async Task Manufacturers_cannot_change_each_others_models_and_variants()
+    {
+        var owner = await _platform.CreateManufacturerAsync();
+        var other = await _platform.CreateManufacturerAsync();
+        var stock = await _platform.AddStockAsync(owner, vehicleCount: 0, modelName: "Delta");
+        var otherClient = _platform.Manufacturer(other.Token);
+        var modelUrl = $"api/models/{stock.ModelId}";
+        var variantUrl = $"{modelUrl}/variants/{stock.VariantId}";
+
+        var results = new[]
+        {
+            await otherClient.PutAsync<object>(modelUrl, new { name = "Hacked", type = VehicleType.Motorcycle }),
+            await otherClient.DeleteAsync<object>(modelUrl),
+            await otherClient.PutAsync<object>(variantUrl, new { name = "Hacked", price = 1 }),
+            await otherClient.DeleteAsync<object>(variantUrl)
+        };
+
+        Assert.That(results.Select(r => r.StatusCode), Is.All.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(results.Select(r => r.Message), Is.All.EqualTo("Unauthorized to change this model"));
+        var model = await GetModelAsync(_platform.Manufacturer(owner.Token), stock.ModelId);
+        Assert.That(model.Name, Is.EqualTo("Delta"));
+        Assert.That(model.Type, Is.EqualTo(VehicleType.Car));
+        Assert.That(model.Variants.Single().Price, Is.EqualTo(stock.Price));
+        Assert.That(model.Variants.Single().Name, Does.Not.Contain("Hacked"));
+    }
+
+    [Test]
+    public async Task A_manufacturer_can_correct_its_profile()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync("Old Name");
+        var client = _platform.Manufacturer(manufacturer.Token);
+
+        var update = await client.PutAsync<object>("api/manufacturers/me", new { name = "New Name", country = "VN" });
+        var tooShort = await client.PutAsync<object>("api/manufacturers/me", new { name = "N", country = "US" });
+
+        Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.OK), update.Message);
+        Assert.That(tooShort.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        var me = await client.GetAsync<ManufacturerDto>("api/manufacturers/me");
+        Assert.That(me.Data.Name, Is.EqualTo("New Name"));
+        Assert.That(me.Data.Country, Is.EqualTo("VN"));
+    }
+
+    [Test]
+    public async Task A_profile_cannot_be_corrected_before_it_exists()
+    {
+        var account = await _platform.RegisterAsync(AccountRole.Manufacturer);
+
+        var update = await _platform.Manufacturer(account.Token).PutAsync<object>("api/manufacturers/me", new { name = "Early" });
+
+        Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(update.Message, Is.EqualTo("Manufacturer profile not found. Create it first"));
+    }
+
+    // @BR-platform-ui-010
+    [Test]
+    public async Task A_vehicle_bought_by_an_agency_cannot_be_changed_or_deleted()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync();
+        var agency = await _platform.RegisterAsync(AccountRole.Agency);
+        var stock = await _platform.AddStockAsync(manufacturer, vehicleCount: 1);
+        await _platform.Manufacturer(agency.Token).PostAsync<BuyRequestDto>("api/buy-requests", new { variantId = stock.VariantId, quantity = 1 });
+        var client = _platform.Manufacturer(manufacturer.Token);
+        var url = $"api/vehicles/{stock.VehicleIds[0]}";
+
+        var update = await client.PutAsync<object>(url, new { vin = TestPlatform.UniqueVin(), color = "Blue" });
+        var delete = await client.DeleteAsync<object>(url);
+
+        Assert.That(update.Message, Is.EqualTo("Sold vehicles cannot be changed"));
+        Assert.That(delete.Message, Is.EqualTo("Sold vehicles cannot be deleted"));
+    }
+
+    private static async Task<VehicleModelDto> GetModelAsync(ApiClient client, int modelId)
+    {
+        var models = await client.GetAsync<List<VehicleModelDto>>("api/models");
+        return models.Data.Single(m => m.Id == modelId);
     }
 }

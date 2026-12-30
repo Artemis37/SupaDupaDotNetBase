@@ -12,7 +12,10 @@ namespace Manufacturer.Domain.Repositories
 
     public interface IVehicleModelRepository : IRepository<VehicleModel>
     {
-        Task<bool> NameExistsAsync(Guid manufacturerId, string name);
+        /// <summary>Whether another of the manufacturer's models has this name, ignoring case.</summary>
+        Task<bool> NameExistsAsync(Guid manufacturerId, string name, int? exceptModelId = null);
+
+        Task<int> CountVariantsAsync(int modelId);
 
         /// <summary>The manufacturer's models with their variants.</summary>
         Task<List<VehicleModel>> GetByManufacturerAsync(Guid manufacturerId);
@@ -25,6 +28,9 @@ namespace Manufacturer.Domain.Repositories
 
         /// <summary>Number of available vehicles per variant id (variants without stock are omitted).</summary>
         Task<Dictionary<int, int>> GetAvailableCountsAsync(IReadOnlyCollection<int> variantIds);
+
+        /// <summary>Number of the variant's vehicles, sold ones included.</summary>
+        Task<int> CountVehiclesAsync(int variantId);
 
         Task<(List<CatalogEntry> Items, int TotalCount)> GetCatalogAsync(string? searchText, VehicleType? type, int pageNumber, int pageSize);
     }
