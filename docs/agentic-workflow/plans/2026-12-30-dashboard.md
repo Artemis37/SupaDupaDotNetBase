@@ -27,8 +27,8 @@ status: ready
 
 **Owns:** `@BR-dashboard-005`, `@BR-dashboard-006`, `@BR-dashboard-007`, `@BR-dashboard-008`, `@BR-dashboard-009`, `@BR-dashboard-013` | `@ADR-dashboard-003`, `@ADR-dashboard-004`
 
-- [ ] Failing tests: December ends at the next 1 January; a year; all time; current month allowed; next month, month 13, year 0 and month without year refused; totals over 8 companies with 5 listed; ties by value, then name; stock ties by name; nothing sold gives zeros and an empty list
-- [ ] Implement, tests pass, commit `feat(shared): sales periods and company rankings`
+- [x] Failing tests: December ends at the next 1 January; a year; all time; current month allowed; next month, month 13, year 0 and month without year refused; totals over 8 companies with 5 listed; ties by value, then name; stock ties by name; nothing sold gives zeros and an empty list
+- [x] Implement, tests pass, commit `feat(shared): sales periods and company rankings`
 
 ### Task 2: Manufacturer figures
 
@@ -36,8 +36,8 @@ status: ready
 
 **Owns:** `@BR-dashboard-001`, `@BR-dashboard-004`, `@BR-dashboard-010`, `@BR-dashboard-012` | `@ADR-dashboard-005`
 
-- [ ] Failing tests: 3 vehicles in one request count as 3 with their old price after a price change; sold and deleted vehicles aren't stock; manufacturer, agency and admin get the same answer; no login → 401; a sale outside the period isn't counted; a future month → 400; only the agreed fields are in the answer
-- [ ] Implement, tests pass, commit `feat(manufacturer): sales and stock per manufacturer`
+- [x] Failing tests: 3 vehicles in one request count as 3 with their old price after a price change; sold and deleted vehicles aren't stock; manufacturer, agency and admin get the same answer; no login → 401; a sale outside the period isn't counted; a future month → 400; only the agreed fields are in the answer
+- [x] Implement, tests pass, commit `feat(manufacturer): sales and stock per manufacturer`
 
 ### Task 3: Agency figures
 
@@ -45,8 +45,8 @@ status: ready
 
 **Owns:** `@BR-dashboard-003`, `@BR-dashboard-011` | `@ADR-dashboard-002`
 
-- [ ] Failing tests: agencies on both shards are in one ranking and one total; the same answer for every role, also for an agency without a profile; a failed order isn't a sale, and its reserved vehicle isn't stock; a broken shard → 500 without figures
-- [ ] Implement, tests pass, commit `feat(agency): sales and stock per agency`
+- [x] Failing tests: agencies on both shards are in one ranking and one total; the same answer for every role, also for an agency without a profile; a failed order isn't a sale, and its reserved vehicle isn't stock; a broken shard → 500 without figures
+- [x] Implement, tests pass, commit `feat(agency): sales and stock per agency`
 
 ### Task 4: [UI] Dashboard
 
@@ -54,11 +54,11 @@ status: ready
 
 **Owns:** `@BR-dashboard-002` | `@ADR-dashboard-001`, `@ADR-dashboard-006`, `@ADR-dashboard-007`
 
-- [ ] Failing Node tests: the first valid login of any role, skipping expired ones; this year has no months after the current one; a chosen month that doesn't exist in the new year is dropped; a late answer to an older request is ignored; a failure leaves no old figures
-- [ ] Implement, `npm test` and `npx ng build` pass, commit `feat(frontend): dashboard`
+- [x] Failing Node tests: the first valid login of any role, skipping expired ones; this year has no months after the current one; a chosen month that doesn't exist in the new year is dropped; a late answer to an older request is ignored; a failure leaves no old figures
+- [x] Implement, `npm test` and `npx ng build` pass, commit `feat(frontend): dashboard`
 
 ### Task 5: Documents and check
 
-- [ ] READMEs, `.http` files, known problems
-- [ ] Check in the browser: 1280 and 375 px, light and dark, a service stopped, no login
+- [x] READMEs, `.http` files, known problems
+- [x] Check in the browser: 1280 and 375 px, light and dark, a service stopped, no login
 - [ ] Review the whole change, merge into `migrate-to-independant-services`

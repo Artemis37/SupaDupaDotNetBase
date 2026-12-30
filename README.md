@@ -67,6 +67,12 @@ The admin login comes from configuration (`Admin:Username` and `Admin:Password` 
 It controls the sync (`Sync:Interval`, `Sync:BatchSize` and `Sync:Enabled` in the Sync service's `appsettings.json`), adds mock vehicles
 and sets how the fake payment provider behaves. All of it is in the **Lab** of the test UI.
 
+### Dashboard
+
+Manufacturer and Agency each answer `GET api/market/sales?year=2026&month=11` (without `month` the whole year, without both all time)
+and `GET api/market/stock`, for any valid login. They give the 5 companies with the most vehicles sold or in stock, and for sales the
+total of all companies. Agency reads every shard for this, one after the other.
+
 ### Agency sharding (consistent hashing)
 
 There is no master/lookup database. Each shard is placed on a hash ring many times (virtual nodes); an agency's id is hashed onto
@@ -75,7 +81,7 @@ Adding a shard only moves the agencies between the new shard and its neighbours 
 Moving existing data when shards are added is not automated yet.
 
 Inside a shard, agency-owned rows (`ImportedVehicles`, `VehicleTransactions`, `Customers`) are filtered to the calling agency
-by a global query filter.
+by a global query filter. Only the figures of the dashboard are read without it, and they contain nothing but names and totals.
 
 ---
 

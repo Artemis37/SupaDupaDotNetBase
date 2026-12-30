@@ -100,7 +100,7 @@ Without a valid login, the page shows the log-in form, with links to Manufacture
 
 | Risk | Handling |
 |---|---|
-| With the full test data a query can pass 30 seconds, and the database call is then tried up to 5 more times | Accepted by the user (no index). Listed in known problems |
+| With the full test data a query can pass 30 seconds, and the service may then try it again before it gives up | Accepted by the user (no index). Listed in known problems |
 | The per-agency filter is off in one repository | Only grouped figures leave it, and a test checks that no other data does |
 
 ## 8. Open Questions

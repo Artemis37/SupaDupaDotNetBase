@@ -66,6 +66,14 @@ To stop a service, name its stack: `docker compose -f docker/agency/docker-compo
 | 31 | An agency can pay another price than the one it agreed to, when the manufacturer changes the price in between. The agency is told only afterwards. | Agency, Buy vehicles: open the purchase of a variant. Change the price of that variant in Manufacturer in a second tab, then buy |
 | 32 | A customer who is deleted in the last step of a sale leaves a sale without a customer | Read `CustomerAndSaleCommands.cs` and `DeleteCustomerCommand.cs`: one reads the customer, the other counts the sales, and both save after that. Pause both in a debugger before they save |
 
+## Dashboard (Manufacturer, Agency)
+
+| # | Problem | How to see it |
+|---|---------|---------------|
+| 33 | Everyone who opens the dashboard, and every change of the period, makes the databases count all sales or all stock again. No index fits these queries, so one month costs about as much as all time. With millions of vehicles a query can take longer than the 30 seconds it may run, and the figures are then unavailable. | Fill the databases with the [seeder](../../src/Database/Seeder/README.md), then open the dashboard |
+| 34 | When one of the agency databases can't be read, the figures of all agencies are unavailable, also of those in the other databases | Take `SupaDupaAgencyShard2` offline in SSMS, then open the dashboard |
+| 35 | Choosing another period doesn't stop the queries of the period before. Going through the months quickly keeps the databases busy with answers nobody sees. | With the seeded data, change the month a few times in a row and look at the running queries in SSMS |
+
 ## Load tests (LoadTest → Docker)
 
 | # | Problem | How to see it |

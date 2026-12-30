@@ -37,7 +37,7 @@ interface Side {
             </select>
           </label>
         </div>
-        <p class="hint">Months and years follow UTC, so a sale near midnight can count for the day before or after yours.</p>
+        <p class="hint">Months and years follow UTC. A sale around midnight at the end of a month can count for the previous or next one.</p>
         <div class="grid-2">
           @for (side of sides; track side.service) {
             <app-ranking [heading]="side.heading" [note]="'Most vehicles sold to ' + side.buyers + ' · ' + periodName()"

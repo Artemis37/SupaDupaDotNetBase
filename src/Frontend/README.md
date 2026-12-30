@@ -1,7 +1,7 @@
 # SupaDupa UI (Angular)
 
-An Angular 22 app with three areas: a platform for manufacturers, a platform for agencies, and the Lab, where the developer
-makes demo data, simulates behaviour and runs load tests.
+An Angular 22 app with four areas: a dashboard about all companies, a platform for manufacturers, a platform for agencies, and the
+Lab, where the developer makes demo data, simulates behaviour and runs load tests.
 
 ```bash
 npm install
@@ -18,6 +18,15 @@ never deals with CORS or the dev certificate.
 To begin with an empty database, open **Lab → Demo data** and press **Make demo data**. It needs no login.
 
 ## Areas
+
+**Dashboard**, where the app starts. Every account sees the same figures:
+
+| Part | What it shows |
+|------|---------------|
+| Sales | The 5 agencies and the 5 manufacturers that sold the most vehicles in a month, a year or all time, and the total of all. Months and years follow UTC |
+| In stock now | The 5 agencies and the 5 manufacturers with the most vehicles they can still sell. Reserved vehicles don't count |
+
+If a service doesn't answer, its figures are shown as unavailable and the others stay.
 
 **Manufacturer**
 
@@ -57,7 +66,8 @@ The admin login is `Admin` in the settings of the Identity service.
 
 ## Accounts
 
-Each area remembers its own account, and the Lab has two: one admin and one agency. The account menu at the top right of an area
+Each area remembers its own account, and the Lab has two: one admin and one agency. The Dashboard has none: it uses any account
+whose login is still valid. The account menu at the top right of an area
 changes, adds or forgets accounts. Accounts are kept in the browser (`localStorage`). Two windows see each other's choices only
 after a reload.
 
@@ -72,7 +82,7 @@ src/app/
 │               session.service.ts (accounts, and the one of each area), config.service.ts (addresses), request log
 ├── shared/     area.ts (header, account menu, sign-in), sections, tables (paged-list.ts, list.ts), dialog, confirm, picker,
 │               toasts, action.ts (busy/error/success), and the company profile of both platforms
-└── pages/      manufacturer, agency, lab: a routes.ts each, and a component per section
+└── pages/      dashboard; manufacturer, agency, lab: a routes.ts each, and a component per section
 ```
 
 - A page gets its `ApiService` from its area. It keeps the account it was made with, and the page is made anew when the account changes.

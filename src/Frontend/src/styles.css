@@ -393,6 +393,10 @@ app-account-menu {
   margin: 0 0 16px;
 }
 
+.card.narrow > app-sign-in + p {
+  margin: 16px 0 0;
+}
+
 .sign-in-known {
   display: flex;
   flex-direction: column;
@@ -846,6 +850,10 @@ app-status {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.list-error button {
+  flex: none;
 }
 
 .table-card .list-error {

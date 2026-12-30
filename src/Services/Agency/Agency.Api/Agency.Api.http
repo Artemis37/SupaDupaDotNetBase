@@ -84,3 +84,11 @@ Content-Type: application/json
 ### Delete customer 1 (refused once there is a purchase)
 DELETE {{Agency_HostAddress}}/api/customers/1
 Authorization: Bearer {{AgencyToken}}
+
+### Dashboard: the agencies that sold the most in a month (leave out month or both for a year or all time)
+GET {{Agency_HostAddress}}/api/market/sales?year=2026&month=12
+Authorization: Bearer {{AgencyToken}}
+
+### Dashboard: the agencies with the most vehicles in stock
+GET {{Agency_HostAddress}}/api/market/stock
+Authorization: Bearer {{AgencyToken}}
