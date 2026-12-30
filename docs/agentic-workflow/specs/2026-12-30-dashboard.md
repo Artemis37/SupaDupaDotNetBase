@@ -1,9 +1,11 @@
 ---
 doc-id: 2026-12-30-dashboard
-status: draft
+status: ready
 ---
 
 # Spec: Dashboard
+
+Marked ready by Claude on the user's instruction (2026-12-30: "mark the doc ready yourself then continue until done").
 
 ## 1. Problem & Why
 
