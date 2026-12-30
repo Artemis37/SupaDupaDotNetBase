@@ -7,9 +7,9 @@ This folder is the monitoring stack, a separate Docker Compose project from the 
 
 ## See the hardware use of a load test
 
-1. Start the monitoring (below), then run the load test from the Lab page. Kibana isn't needed for the load test itself.
+1. Start the monitoring (below), then run the load test under **Lab → Load tests**. Kibana isn't needed for the load test itself.
 2. Open **Hardware use**: http://localhost:15601/app/dashboards#/view/hardware-use
-3. Set the start and end time of the load test (in its details on the Lab page) at the top right.
+3. Set the time of the load test at the top right. **Lab → Load tests** shows when it started and how long it ran.
 
 | What you see | What it means |
 |---|---|

@@ -23,7 +23,7 @@ To stop a service, name its stack: `docker compose -f docker/agency/docker-compo
 | 5 | Sending the same payment twice charges twice | `POST /api/payments` twice with the same `orderId` |
 | 6 | Slow payments keep requests open in Sales, so one slow service slows its callers | Lab: set payments to "Approve after 5 seconds", then many sales at once |
 | 7 | The customer is checked only in the last step, after the charge | `POST /api/orders` with a `customerId` that doesn't exist. The screens only offer existing customers |
-| 24 | A customer who is deleted during a sale is charged, and then the order fails. The vehicle stays reserved. | Lab: set payments to "Approve after 5 seconds". Sell to a customer without purchases, and delete that customer in Agency, Customers within those 5 seconds (use a second tab) |
+| 24 | A customer who is deleted during a sale is charged, and then the order fails. The vehicle stays reserved. | Lab: set payments to "Approve after 5 seconds". Sell to a customer without purchases, and delete that customer in Agency, Customers within those 5 seconds (use a second tab, with the same account in Agency) |
 
 ## Sync (Manufacturer → Sync)
 

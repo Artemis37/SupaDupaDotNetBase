@@ -41,6 +41,8 @@ export class LabSyncAndPayments {
     },
   ];
   protected readonly paymentMode = signal<PaymentMode | null>(null);
+  /** What the service has, while `paymentMode` is what the user chose. */
+  private savedMode: PaymentMode | null = null;
   protected readonly modeEffect = computed(() => this.paymentModes.find((m) => m.value === this.paymentMode())?.effect);
   protected readonly loadingMode = new Action();
   protected readonly savingMode = new Action();
@@ -76,13 +78,23 @@ export class LabSyncAndPayments {
   // ---------- payments ----------
   protected async loadPaymentMode(): Promise<void> {
     const mode = await this.loadingMode.run(() => this.api.getPaymentMode());
-    if (mode) this.paymentMode.set(mode);
+    if (!mode) return;
+    this.savedMode = mode;
+    this.paymentMode.set(mode);
   }
 
   protected async setPaymentMode(mode: PaymentMode): Promise<void> {
-    const before = this.paymentMode();
     this.paymentMode.set(mode);
-    const saved = await this.savingMode.run(() => this.api.setPaymentMode(mode), 'Saved. It applies to the next payments.');
-    this.paymentMode.set(saved ?? before); // back to what the service still has
+    if (this.savingMode.busy()) return; // the save in progress goes on with this choice
+
+    while (this.paymentMode() !== this.savedMode) {
+      const chosen = this.paymentMode()!;
+      const saved = await this.savingMode.run(() => this.api.setPaymentMode(chosen), 'Saved. It applies to the next payments.');
+      if (!saved) {
+        this.paymentMode.set(this.savedMode); // back to what the service still has
+        return;
+      }
+      this.savedMode = chosen;
+    }
   }
 }

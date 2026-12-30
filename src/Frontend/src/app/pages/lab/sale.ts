@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiError, ApiService } from '../../core/api.service';
 import { CustomerDto, InventoryItemDto, OrderDto, PaymentDto } from '../../core/models';
+import { SessionService } from '../../core/session.service';
 import { Action } from '../../shared/action';
 import { PICKER_SIZE, PickerComponent, PickerOption } from '../../shared/picker';
 import { StatusComponent } from '../../shared/status';
@@ -23,6 +24,9 @@ interface VehicleOption extends PickerOption {
 })
 export class LabSale {
   private readonly api = inject(ApiService);
+
+  /** The Agency platform chooses its own account, so the user has to know which one this is. */
+  protected readonly username = inject(SessionService).selected('labAgency')?.username;
 
   protected readonly vehicle = signal<PickerOption | null>(null);
   protected readonly customer = signal<PickerOption | null>(null);
@@ -76,19 +80,17 @@ export class LabSale {
     const amount = this.amount();
     if (this.selling.busy() || !vehicle || !customer || amount === null) return;
 
-    let ended = false;
     await this.selling.run(
       async () => {
         const order = await this.api.createOrder({ importedVehicleId: vehicle.id, customerId: customer.id, amount });
-        ended = true;
         // A failed order is a normal answer, not an error of the service.
         if (order.status !== 'Completed') throw new ApiError(`Order ${order.id} failed. ${(order.failureReason ?? 'No reason was given').replace(/\.?$/, '.')}`, 200);
         return order;
       },
       (order) => `Order ${order.id} completed.`,
     );
-    // Sold, or held by a failed order: `load` chooses the next one in stock.
-    if (ended) this.pickVehicle(null);
+    // Sold, or held by a failed order, also when the answer was lost: `load` chooses one that is in stock.
+    this.pickVehicle(null);
     await this.load();
   }
 

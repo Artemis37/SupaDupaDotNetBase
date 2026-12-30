@@ -31,7 +31,7 @@
     <p>Choose what happens to the payments of all agencies. Sales waits 10 seconds for a payment.</p>
     @if (paymentMode()) {
       <label>Behaviour
-        <select [ngModel]="paymentMode()" (ngModelChange)="setPaymentMode($event)" [disabled]="savingMode.busy()">
+        <select [ngModel]="paymentMode()" (ngModelChange)="setPaymentMode($event)">
           @for (m of paymentModes; track m.value) { <option [ngValue]="m.value">{{ m.label }}</option> }
         </select>
         <small class="hint" aria-live="polite">{{ modeEffect() }}</small>

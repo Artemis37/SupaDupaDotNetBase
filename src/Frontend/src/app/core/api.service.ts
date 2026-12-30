@@ -39,6 +39,16 @@ import {
   VehicleType,
 } from './models';
 
+const SERVICE_LABEL: Record<ServiceName, string> = {
+  identity: 'Identity',
+  manufacturer: 'Manufacturer',
+  agency: 'Agency',
+  sync: 'Sync',
+  sales: 'Sales',
+  payment: 'Payment',
+  loadtest: 'LoadTest',
+};
+
 /** A failed call, flattened from the ApiResponse error envelope (or a network failure). */
 export class ApiError extends Error {
   constructor(
@@ -50,13 +60,13 @@ export class ApiError extends Error {
     super(message);
   }
 
-  static from(error: unknown): ApiError {
+  static from(error: unknown, service?: ServiceName): ApiError {
     if (error instanceof ApiError) return error;
     if (!(error instanceof HttpErrorResponse)) return new ApiError(error instanceof Error ? error.message : String(error), 0);
 
     // 502 and 504 come from the dev server's proxy when nothing answers behind it.
     if ([0, 502, 504].includes(error.status)) {
-      return new ApiError("The service can't be reached right now. Try again in a moment.", error.status);
+      return new ApiError(`The ${service ? SERVICE_LABEL[service] + ' ' : ''}service can't be reached right now. Try again in a moment.`, error.status);
     }
 
     const body = error.error as Partial<ApiResponse<unknown>> | null;
@@ -296,7 +306,7 @@ export class ApiService {
     } catch (error) {
       // @BR-platform-ui-020
       if (this.token && error instanceof HttpErrorResponse && error.status === 401) this.session.refuse(this.token);
-      throw ApiError.from(error);
+      throw ApiError.from(error, service);
     }
   }
 
