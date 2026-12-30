@@ -14,7 +14,7 @@ import { PagerComponent } from './pager';
     @if (error(); as message) {
       <div class="alert alert-error list-error" role="alert">
         <span>{{ message }}</span>
-        <button type="button" class="btn-secondary btn-small" (click)="list().reload()">Try again</button>
+        <button type="button" class="btn-secondary btn-small" [disabled]="list().loading()" (click)="list().reload()">{{ list().loading() ? 'Trying…' : 'Try again' }}</button>
       </div>
     }
     @if (list().page(); as page) {
@@ -23,6 +23,9 @@ import { PagerComponent } from './pager';
         <app-pager [page]="page" (pageChange)="list().go($event)" />
       } @else if (error()) {
         <!-- An older empty answer says nothing about now. -->
+      } @else if (list().loading()) {
+        <!-- The empty answer belongs to the previous filter. -->
+        <div class="empty" role="status"><p>{{ loadingText() }}</p></div>
       } @else if (filtered()) {
         <div class="empty"><p>{{ noMatch() }}</p></div>
       } @else {

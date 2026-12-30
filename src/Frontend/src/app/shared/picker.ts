@@ -22,16 +22,15 @@ let nextId = 0;
       [placeholder]="placeholder()" [required]="required()" [value]="text()"
       (input)="type(field.value)" (click)="show()" (keydown)="onKeydown($event)" (blur)="leave()" />
     <!-- A popover, so that a dialog or table around it can't cut it off. -->
-    <div #list popover="manual" class="picker-list" role="listbox" [id]="id + '-list'" [attr.aria-label]="label()" (mousedown)="$event.preventDefault()">
-      @if (message(); as m) {
-        <div class="picker-message">{{ m }}</div>
-      } @else {
+    <div #list popover="manual" class="picker-list" (mousedown)="$event.preventDefault()">
+      <div role="status">@if (message(); as m) { <div class="picker-message">{{ m }}</div> }</div>
+      <div role="listbox" [id]="id + '-list'" [attr.aria-label]="label()">
         @for (o of options(); track o.id; let i = $index) {
           <div class="picker-option" role="option" [id]="id + '-' + i" [attr.aria-selected]="i === active()" (click)="choose(o)">
             {{ o.label }} @if (o.hint) { <span class="muted small">{{ o.hint }}</span> }
           </div>
         }
-      }
+      </div>
     </div>
   `,
 })

@@ -6,6 +6,8 @@ import { SessionService } from '../core/session.service';
 import { Action } from './action';
 import { StatusComponent } from './status';
 
+let nextId = 0;
+
 /** Logs in to an account for one area, or registers a new one and logs in to it. */
 @Component({
   selector: 'app-sign-in',
@@ -22,8 +24,8 @@ import { StatusComponent } from './status';
       @if (mode() === 'login') {
         <label>Password <input name="password" type="password" [(ngModel)]="form.password" required autocomplete="current-password" /></label>
       } @else {
-        <label>Password <input name="newPassword" type="password" [(ngModel)]="form.password" required minlength="8" autocomplete="new-password" aria-describedby="password-rule" /></label>
-        <p class="hint" id="password-rule">At least 8 characters, with upper case, lower case, a digit and a symbol.</p>
+        <label>Password <input name="newPassword" type="password" [(ngModel)]="form.password" required minlength="8" autocomplete="new-password" [attr.aria-describedby]="ruleId" /></label>
+        <p class="hint" [id]="ruleId">At least 8 characters, with upper case, lower case, a digit and a symbol.</p>
         <label>Repeat password <input name="confirmPassword" type="password" [(ngModel)]="form.confirmPassword" required autocomplete="new-password" /></label>
       }
       <app-status [action]="action" />
@@ -37,6 +39,7 @@ export class SignInComponent implements OnInit {
   readonly done = output<void>();
 
   readonly action = new Action();
+  protected readonly ruleId = `password-rule-${++nextId}`;
   protected readonly mode = signal<'login' | 'register'>('login');
   protected readonly canRegister = computed(() => AREA_ROLE[this.area()] !== 'Admin');
   protected form = { username: '', password: '', confirmPassword: '' };
