@@ -136,14 +136,14 @@ class PagedList<T, F extends object> {
 
 **Owns:** `@BR-platform-ui-017`, `@BR-platform-ui-018`, `@BR-platform-ui-019`, `@BR-platform-ui-020`, `@BR-platform-ui-021`, `@BR-platform-ui-022` | `@ADR-platform-ui-001`, `@ADR-platform-ui-002`, `@ADR-platform-ui-007`
 
-- [ ] **Step 1:** Failing tests for `accounts.ts`: choosing in one area leaves the others; adding with an area chooses it there and also in areas of the same role without a choice; adding never replaces a choice elsewhere; logging in again to the same username refreshes the token and keeps choices; an account of another role can't be chosen; forgetting clears it everywhere and chooses nothing else; the old format keeps its accounts and uses `active` where the role fits; broken input gives an empty state. For `paged-list.ts`: a slow first answer never replaces a later one; a new filter starts at page 1; reload on an emptied last page goes one page back; a failure sets `error` and keeps the old rows; a success clears the error
-- [ ] **Step 2:** `npm test` in `src/Frontend` → fails, modules missing
-- [ ] **Step 3:** Implement both, tests green. Node only strips types: use `import type` for types, no constructor parameter properties, no enums or decorators in these two files. Specs import with `.ts`, so `tsconfig.spec.json` needs `allowImportingTsExtensions` and `noEmit`
-- [ ] **Step 4:** Session and API: `toParams` repeats a parameter for each array item (`ids=1&ids=2`). `SessionService` reads storage again before every write (ADR 002). `ApiService` sends the token it was made with; remove `authInterceptor`, keep the request log. Login and register use a client without a token
-- [ ] **Step 5:** `app-area` (inputs `area`, `title`): header with company or area name and account menu; no account or an expired one → sign-in with "Log in" and "Register" (admin: only "Log in") and the reason; otherwise its content, rebuilt when username or token changes (`@for (key of [key()]; track key)`), with `provideApi(area)` on the component inside so every section below it gets that client. The content is a `<router-outlet>` (or, in the Lab, a component) placed inside that keyed inner component, never `<ng-content>`: projected content is created by the parent, so it would neither see the client nor be rebuilt
-- [ ] **Step 6:** Shell: top bar with Manufacturer, Agency, Lab and the "Request log" toggle (off by default, choice remembered); section navigation; `/` opens Manufacturer, unknown and old `/account` addresses too. The existing pages keep working inside the new areas with these edits only: remove `app-role-guard` and every use of `session.active()`, load on creation instead of in an effect; the Lab page is split into its admin part, load tests (both `labAdmin`) and sale experiment (`labAgency`), each in its own `app-area`; the sale experiment reads `(await getOrders({ pageSize: 20 })).items`; demo data uses `ApiFactory.for(token)` with the new accounts' own tokens, because there is no active account any more
-- [ ] **Step 7:** `dialog` (native `<dialog>`: focus, Escape, title, closing refused while busy), `confirm`, `picker` (type to search, arrow keys and Enter, async source, 300 ms wait, shows the chosen label), `toasts` (`role="status"`)
-- [ ] **Step 8:** `npm test` and `npx ng build` pass without warnings. Commit `feat(frontend): one account per area`
+- [x] **Step 1:** Failing tests for `accounts.ts`: choosing in one area leaves the others; adding with an area chooses it there and also in areas of the same role without a choice; adding never replaces a choice elsewhere; logging in again to the same username refreshes the token and keeps choices; an account of another role can't be chosen; forgetting clears it everywhere and chooses nothing else; the old format keeps its accounts and uses `active` where the role fits; broken input gives an empty state. For `paged-list.ts`: a slow first answer never replaces a later one; a new filter starts at page 1; reload on an emptied last page goes one page back; a failure sets `error` and keeps the old rows; a success clears the error
+- [x] **Step 2:** `npm test` in `src/Frontend` → fails, modules missing
+- [x] **Step 3:** Implement both, tests green. Node only strips types: use `import type` for types, no constructor parameter properties, no enums or decorators in these two files. Specs import with `.ts`, so `tsconfig.spec.json` needs `allowImportingTsExtensions` and `noEmit`
+- [x] **Step 4:** Session and API: `toParams` repeats a parameter for each array item (`ids=1&ids=2`). `SessionService` reads storage again before every write (ADR 002). `ApiService` sends the token it was made with; remove `authInterceptor`, keep the request log. Login and register use a client without a token
+- [x] **Step 5:** `app-area` (inputs `area`, `title`): header with company or area name and account menu; no account or an expired one → sign-in with "Log in" and "Register" (admin: only "Log in") and the reason; otherwise its content, rebuilt when username or token changes (`@for (key of [key()]; track key)`), with `provideApi(area)` on the component inside so every section below it gets that client. The content is a `<router-outlet>` (or, in the Lab, a component) placed inside that keyed inner component, never `<ng-content>`: projected content is created by the parent, so it would neither see the client nor be rebuilt
+- [x] **Step 6:** Shell: top bar with Manufacturer, Agency, Lab and the "Request log" toggle (off by default, choice remembered); section navigation; `/` opens Manufacturer, unknown and old `/account` addresses too. The existing pages keep working inside the new areas with these edits only: remove `app-role-guard` and every use of `session.active()`, load on creation instead of in an effect; the Lab page is split into its admin part, load tests (both `labAdmin`) and sale experiment (`labAgency`), each in its own `app-area`; the sale experiment reads `(await getOrders({ pageSize: 20 })).items`; demo data uses `ApiFactory.for(token)` with the new accounts' own tokens, because there is no active account any more
+- [x] **Step 7:** `dialog` (native `<dialog>`: focus, Escape, title, closing refused while busy), `confirm`, `picker` (type to search, arrow keys and Enter, async source, 300 ms wait, shows the chosen label), `toasts` (`role="status"`)
+- [x] **Step 8:** `npm test` and `npx ng build` pass without warnings. Commit `feat(frontend): one account per area`
 
 ### Task 4: [UI] Manufacturer platform
 
@@ -155,12 +155,12 @@ Screens: Manufacturer Vehicles, Models, Buy requests, Company.
 
 **Owns:** `@BR-platform-ui-009`, `@BR-platform-ui-025` | `@ADR-platform-ui-008`
 
-- [ ] **Step 1:** Workspace: loads the profile; no profile → only the form to create it; then the section navigation. A failed load says so and offers to try again
-- [ ] **Step 2:** Vehicles: columns VIN, model and variant, color, status, sold on, actions. Filters: VIN, variant (picker), status. "Add vehicle" and "Edit" in a dialog, VIN typed by hand with its rule as a hint. Sold: no actions. Deleting asks first and names the VIN
-- [ ] **Step 3:** Models: search and paging in the browser (ADR 008), a row opens its variants with price and available count; add, edit, delete for both; a refused delete shows the service's reason in the confirmation
-- [ ] **Step 4:** Buy requests: number, date, agency (short id with the full one on hover), vehicles, total, status; a row opens its vehicles with prices at the time. No edit or delete
-- [ ] **Step 5:** Company: facts and "Edit"
-- [ ] **Step 6:** Loading, empty, no match and failed each have their own text. `npm test`, `npx ng build`. Commit `feat(frontend): manufacturer platform`
+- [x] **Step 1:** Workspace: loads the profile; no profile → only the form to create it; then the section navigation. A failed load says so and offers to try again
+- [x] **Step 2:** Vehicles: columns VIN, model and variant, color, status, sold on, actions. Filters: VIN, variant (picker), status. "Add vehicle" and "Edit" in a dialog, VIN typed by hand with its rule as a hint. Sold: no actions. Deleting asks first and names the VIN
+- [x] **Step 3:** Models: search and paging in the browser (ADR 008), a row opens its variants with price and available count; add, edit, delete for both; a refused delete shows the service's reason in the confirmation
+- [x] **Step 4:** Buy requests: number, date, agency (short id with the full one on hover), vehicles, total, status; a row opens its vehicles with prices at the time. No edit or delete
+- [x] **Step 5:** Company: facts and "Edit"
+- [x] **Step 6:** Loading, empty, no match and failed each have their own text. `npm test`, `npx ng build`. Commit `feat(frontend): manufacturer platform`
 
 ### Task 5: [UI] Agency platform
 
@@ -172,13 +172,13 @@ Screens: Agency Inventory, Buy vehicles, Customers, Orders, Transactions, Compan
 
 **Owns:** `@BR-platform-ui-012`, `@BR-platform-ui-013`, `@BR-platform-ui-014`, `@BR-platform-ui-016` | `@ADR-platform-ui-004`
 
-- [ ] **Step 1:** Workspace and Company as in Manufacturer
-- [ ] **Step 2:** Inventory: VIN, vehicle, manufacturer, bought for, sold for, status, action. "Sell" only for vehicles in stock: dialog with customer (picker that searches the service) and price, starting at the purchase price. It calls `createOrder`. `status !== 'Completed'` → error with `failureReason`, and the list reloads either way. One order per press, the dialog can't be closed while it runs
-- [ ] **Step 3:** Buy vehicles: catalog with search and type; "Buy" opens a dialog with quantity (1 to the smaller of 100 and what is available) and the total; the success message gives the amount really paid
-- [ ] **Step 4:** Customers: name, email, phone, added on; add, edit, delete
-- [ ] **Step 5:** Orders: number, vehicle, customer, amount, status with failure reason, date; status filter. Names come from `getInventory({ ids })` and `getCustomers({ ids })` for the page; missing → `Customer #12`. If the names can't be loaded the orders still show. No edit or delete
-- [ ] **Step 6:** Transactions: type filter; no edit or delete
-- [ ] **Step 7:** Texts as in Task 4. `npm test`, `npx ng build`. Commit `feat(frontend): agency platform`
+- [x] **Step 1:** Workspace and Company as in Manufacturer
+- [x] **Step 2:** Inventory: VIN, vehicle, manufacturer, bought for, sold for, status, action. "Sell" only for vehicles in stock: dialog with customer (picker that searches the service) and price, starting at the purchase price. It calls `createOrder`. `status !== 'Completed'` → error with `failureReason`, and the list reloads either way. One order per press, the dialog can't be closed while it runs
+- [x] **Step 3:** Buy vehicles: catalog with search and type; "Buy" opens a dialog with quantity (1 to the smaller of 100 and what is available) and the total; the success message gives the amount really paid
+- [x] **Step 4:** Customers: name, email, phone, added on; add, edit, delete
+- [x] **Step 5:** Orders: number, vehicle, customer, amount, status with failure reason, date; status filter. Names come from `getInventory({ ids })` and `getCustomers({ ids })` for the page; missing → `Customer #12`. If the names can't be loaded the orders still show. No edit or delete
+- [x] **Step 6:** Transactions: type filter; no edit or delete
+- [x] **Step 7:** Texts as in Task 4. `npm test`, `npx ng build`. Commit `feat(frontend): agency platform`
 
 ### Task 6: [UI] Lab and documents
 
@@ -188,12 +188,12 @@ Screens: Lab Demo data, Sync and payments, Load tests, Sale across services, Ser
 
 **Owns:** `@BR-platform-ui-023`, `@BR-platform-ui-024`
 
-- [ ] **Step 1:** One component per section, each under the account it needs: admin for mock vehicles, sync, payments and load tests; agency for import by vehicle id and the sale experiment; none for making a demo pair and the service addresses. The two accounts are chosen independently
-- [ ] **Step 2:** Making a demo pair uses `ApiFactory.for(token)` with the new accounts' own tokens, lists each finished step, and adds both accounts (areas without a choice start using them)
-- [ ] **Step 3:** Sale experiment: uses the paged orders; otherwise as today. Polling only while its section is visible and the browser window isn't hidden
-- [ ] **Step 4:** `randomVin` is only imported by the Lab: `grep -rn randomVin src/Frontend/src/app/pages/{manufacturer,agency}` finds nothing
-- [ ] **Step 5:** Known problems, next numbers, with how to see them: a vehicle added while its variant is being deleted vanishes from the lists but keeps its VIN, and two models can end up with the same name; a customer deleted during a sale is charged and the order fails; two windows editing one record, the last save wins; a renamed manufacturer or model keeps its old name in an agency's stock until the next import. Update "How to see it" of problems 1, 2 and 7 where the screens moved
-- [ ] **Step 6:** READMEs describe the new areas. `npm test`, `npx ng build`. Commit `feat(frontend): lab for demo data and simulations`
+- [x] **Step 1:** One component per section, each under the account it needs: admin for mock vehicles, sync, payments and load tests; agency for import by vehicle id and the sale experiment; none for making a demo pair and the service addresses. The two accounts are chosen independently
+- [x] **Step 2:** Making a demo pair uses `ApiFactory.for(token)` with the new accounts' own tokens, lists each finished step, and adds both accounts (areas without a choice start using them)
+- [x] **Step 3:** Sale experiment: uses the paged orders; otherwise as today. Polling only while its section is visible and the browser window isn't hidden
+- [x] **Step 4:** `randomVin` is only imported by the Lab: `grep -rn randomVin src/Frontend/src/app/pages/{manufacturer,agency}` finds nothing
+- [x] **Step 5:** Known problems, next numbers, with how to see them: a vehicle added while its variant is being deleted vanishes from the lists but keeps its VIN, and two models can end up with the same name; a customer deleted during a sale is charged and the order fails; two windows editing one record, the last save wins; a renamed manufacturer or model keeps its old name in an agency's stock until the next import. Update "How to see it" of problems 1, 2 and 7 where the screens moved
+- [x] **Step 6:** READMEs describe the new areas. `npm test`, `npx ng build`. Commit `feat(frontend): lab for demo data and simulations`
 
 ## After all tasks
 
