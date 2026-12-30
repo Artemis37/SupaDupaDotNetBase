@@ -29,7 +29,14 @@ export class ManufacturerProfile {
         await this.api.updateManufacturer(body);
         return { ...current, ...body };
       }
-      await this.api.createManufacturer(body);
+      try {
+        await this.api.createManufacturer(body);
+      } catch (error) {
+        // It may exist already: made in another window, or by an earlier try whose answer got lost.
+        const existing = await this.api.getMyManufacturer().catch(() => null);
+        if (existing) return existing;
+        throw error;
+      }
       return this.api.getMyManufacturer();
     });
     if (!profile) return false;

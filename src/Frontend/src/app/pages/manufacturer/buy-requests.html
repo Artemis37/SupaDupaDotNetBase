@@ -10,7 +10,7 @@
         @for (r of buyRequests.page()?.items; track r.id) {
           <tr class="clickable" (click)="toggle(r.id)">
             <td>
-              <button type="button" class="row-toggle" [attr.aria-expanded]="opened() === r.id">
+              <button type="button" class="row-toggle" [attr.aria-label]="'Buy request ' + r.id" [attr.aria-expanded]="opened() === r.id">
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>{{ r.id }}
               </button>
             </td>

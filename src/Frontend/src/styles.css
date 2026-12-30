@@ -657,6 +657,7 @@ dialog {
   max-height: calc(100dvh - 24px);
   padding: 0;
   overflow-y: auto;
+  white-space: normal; /* also inside a table, whose cells don't wrap */
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -971,6 +972,10 @@ tr.clickable:hover {
 
 tr.detail-row td {
   background: var(--hover);
+}
+
+tr.detail-row > td {
+  white-space: normal;
 }
 
 .table-card tr.detail-row > td {
