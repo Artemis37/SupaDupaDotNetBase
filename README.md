@@ -15,7 +15,7 @@ Built for portability and quick setup; some features are intentionally deferred 
 | **Sync** (`src/Services/Sync`) | Copies every manufacturer's vehicles, on request and every 5 minutes. | One database |
 | **Sales** (`src/Services/Sales`) | Orders: a sale that reserves the vehicle in Agency, charges it in Payment, then marks it sold in Agency. | One database |
 | **Payment** (`src/Services/Payment`) | A fake payment provider that can approve, decline, answer slowly or hang. | One database |
-| **LoadTest** (`src/Services/LoadTest`) | Runs load tests for the Lab page: switches load-test mode, sets hardware limits, starts k6 and keeps the latest 10 results. | None (files) |
+| **LoadTest** (`src/Services/LoadTest`) | Runs load tests for the Lab: switches load-test mode, sets hardware limits, starts k6 and keeps the latest 10 results. | None (files) |
 
 Identity and Manufacturer use one SQL Server instance (`sql-manufacturer`), the other four services another (`sql-agency`),
 each with its own CPU and memory cap.
@@ -54,7 +54,8 @@ flowchart LR
    (Accepting/rejecting buy requests by the manufacturer is a TODO; for now a request is accepted when stock is sufficient.)
 4. The Agency service stores **its own copies** of the bought vehicles and their model/variant, an `ImportedVehicle` per unit and
    an Import transaction per unit.
-5. The agency adds customers and sells vehicles (`POST api/inventory/{id}/sell`), which records a Sale transaction.
+5. The agency adds customers and sells vehicles with an order (`POST api/orders` in Sales). Sales reserves the vehicle, has Payment
+   charge the customer, and marks the vehicle sold (`POST api/inventory/{id}/sell`), which records a Sale transaction.
 
 Because the Agency service has its own copies, inventory, customers, sales and transactions keep working while the Manufacturer
 service is down; only importing returns `503 SERVICE_UNAVAILABLE`. The Sync service copies the
@@ -64,7 +65,7 @@ manufacturers' whole vehicle list to its own database; the Agency service doesn'
 
 The admin login comes from configuration (`Admin:Username` and `Admin:Password` of the Identity service) and can't be registered.
 It controls the sync (`Sync:Interval`, `Sync:BatchSize` and `Sync:Enabled` in the Sync service's `appsettings.json`), adds mock vehicles
-and sets how the fake payment provider behaves. All of it is on the **Lab** page of the test UI.
+and sets how the fake payment provider behaves. All of it is in the **Lab** of the test UI.
 
 ### Agency sharding (consistent hashing)
 
@@ -194,7 +195,8 @@ Each API also has its own Dockerfile, built from the repository root, e.g.
 
 ### 2c. Test UI (Angular)
 
-`src/Frontend` is a small Angular app for testing the APIs by hand. It needs Node.js 22+ and the services running
+`src/Frontend` is an Angular app with a platform for manufacturers, a platform for agencies, and a Lab for demo data,
+simulations and load tests. It needs Node.js 22+ and the services running
 (Docker Compose, or each API with `--launch-profile http`):
 
 ```bash
@@ -203,9 +205,9 @@ npm install
 npm start   # http://localhost:4200
 ```
 
-The dev server proxies to the services' HTTP ports (5101 to 5107). **Account → Seed demo data** creates a manufacturer
-and an agency with sample data. The header switches between logged-in accounts, and a side panel logs every request and
-response. See [src/Frontend/README.md](src/Frontend/README.md).
+The dev server proxies to the services' HTTP ports (5101 to 5107). **Lab → Demo data** makes a manufacturer
+and an agency with sample data, without a login. Each area remembers its own account. The button **Request log** shows the
+requests and responses. See [src/Frontend/README.md](src/Frontend/README.md).
 
 ### 2d. Centralized logging, tracing and metrics
 
@@ -225,7 +227,7 @@ working when the monitoring stack is down. The design and how to query logs, tra
 [src/Observability/README.md](src/Observability/README.md).
 
 The dashboard **Hardware use** (http://localhost:15601/app/dashboards#/view/hardware-use) shows CPU, memory, disk and response
-time per service, for example during a load test from the Lab page.
+time per service, for example during a load test from the Lab.
 
 ### 3. Database schema (Liquibase)
 
@@ -276,16 +278,17 @@ dotnet test SupaDupaDotNetBase.slnx
 | Service | Endpoint | Role |
 |---------|----------|------|
 | Identity | `POST api/auth/register`, `POST api/auth/login` | anonymous |
-| Manufacturer | `POST api/manufacturers`, `GET api/manufacturers/me` | Manufacturer |
-| Manufacturer | `GET/POST api/models`, `POST api/models/{id}/variants` | Manufacturer |
+| Manufacturer | `POST api/manufacturers`, `GET/PUT api/manufacturers/me` | Manufacturer |
+| Manufacturer | `GET/POST api/models`, `PUT/DELETE api/models/{id}` | Manufacturer |
+| Manufacturer | `POST api/models/{id}/variants`, `PUT/DELETE api/models/{id}/variants/{variantId}` | Manufacturer |
 | Manufacturer | `GET/POST api/vehicles`, `PUT/DELETE api/vehicles/{id}` | Manufacturer |
 | Manufacturer | `GET api/catalog` (variants with available stock, all manufacturers) | any |
 | Manufacturer | `POST api/buy-requests` | Agency |
 | Manufacturer | `GET api/buy-requests` (received) | Manufacturer |
-| Agency | `POST api/agencies`, `GET api/agencies/me` | Agency |
+| Agency | `POST api/agencies`, `GET/PUT api/agencies/me` | Agency |
 | Agency | `POST api/imports` | Agency |
-| Agency | `GET api/inventory`, `POST api/inventory/{id}/sell` | Agency |
-| Agency | `GET/POST api/customers` | Agency |
+| Agency | `GET api/inventory`, `POST api/inventory/{id}/sell` (called by Sales) | Agency |
+| Agency | `GET/POST api/customers`, `PUT/DELETE api/customers/{id}` | Agency |
 | Agency | `GET api/transactions` | Agency |
 | Agency | `POST api/inventory/{id}/reserve` (called by Sales) | Agency |
 | Manufacturer | `POST api/mock-data/vehicles` | Admin |
@@ -343,7 +346,7 @@ SupaDupaBase/
 │   │   ├── Agency/        Agency.Api | .Application | .Domain | .Infrastructure
 │   │   └── Sync/, Sales/, Payment/, LoadTest/    One project each, e.g. Sync.Api
 │   ├── Database/          # Liquibase changelogs + one settings file per database
-│   ├── Frontend/          # Angular test UI for the APIs
+│   ├── Frontend/          # Angular test UI: Manufacturer, Agency and Lab
 │   └── Observability/     # Monitoring stack (own compose): OTel Collector, APM Server, Elasticsearch, Kibana
 ├── tests/
 │   ├── Shared.Tests/

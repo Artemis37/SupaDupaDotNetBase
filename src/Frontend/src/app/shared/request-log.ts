@@ -8,7 +8,7 @@ import { RequestLogService } from '../core/request-log.service';
   imports: [DatePipe, JsonPipe],
   template: `
     <div class="log-head">
-      <h2>Requests</h2>
+      <h2>Request log</h2>
       <button type="button" class="btn-small btn-secondary" (click)="log.clear()" [disabled]="log.entries().length === 0">Clear</button>
     </div>
     @if (log.entries().length === 0) {

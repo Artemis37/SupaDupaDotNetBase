@@ -107,6 +107,27 @@ namespace Manufacturer.Application.Dtos
         public decimal Price { get; set; }
     }
 
+    public class UpdateVehicleModelRequest
+    {
+        [Required(ErrorMessage = "Name is required")]
+        [StringLength(100, MinimumLength = 1)]
+        public string Name { get; set; } = string.Empty;
+
+        /// <summary>Required, so that leaving it out can't turn a car into the default type.</summary>
+        [Required(ErrorMessage = "Type is required")]
+        public VehicleType? Type { get; set; }
+    }
+
+    public class UpdateVehicleVariantRequest
+    {
+        [Required(ErrorMessage = "Name is required")]
+        [StringLength(100, MinimumLength = 1)]
+        public string Name { get; set; } = string.Empty;
+
+        [Range(typeof(decimal), "0.01", "1000000000", ErrorMessage = "Price must be greater than 0")]
+        public decimal Price { get; set; }
+    }
+
     public class UpdateVehicleRequest
     {
         [Required(ErrorMessage = "VIN is required")]

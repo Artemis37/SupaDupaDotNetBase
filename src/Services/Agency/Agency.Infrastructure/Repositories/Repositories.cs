@@ -96,9 +96,14 @@ namespace Agency.Infrastructure.Repositories
         }
 
         public async Task<(List<ImportedVehicle> Items, int TotalCount)> GetPagedAsync(
-            ImportedVehicleStatus? status, string? searchText, int pageNumber, int pageSize)
+            ImportedVehicleStatus? status, string? searchText, IReadOnlyCollection<int>? ids, int pageNumber, int pageSize)
         {
             var query = WithDetails().AsNoTracking();
+
+            if (ids is { Count: > 0 })
+            {
+                query = query.Where(v => ids.Contains(v.Id));
+            }
 
             if (status.HasValue)
             {
@@ -149,9 +154,15 @@ namespace Agency.Infrastructure.Repositories
         {
         }
 
-        public async Task<(List<Customer> Items, int TotalCount)> GetPagedAsync(string? searchText, int pageNumber, int pageSize)
+        public async Task<(List<Customer> Items, int TotalCount)> GetPagedAsync(
+            string? searchText, IReadOnlyCollection<int>? ids, int pageNumber, int pageSize)
         {
             var query = Set.AsNoTracking();
+
+            if (ids is { Count: > 0 })
+            {
+                query = query.Where(c => ids.Contains(c.Id));
+            }
 
             if (!string.IsNullOrWhiteSpace(searchText))
             {
@@ -202,6 +213,11 @@ namespace Agency.Infrastructure.Repositories
                 .ToListAsync();
 
             return (items, totalCount);
+        }
+
+        public Task<bool> CustomerHasSalesAsync(int customerId)
+        {
+            return Set.AnyAsync(t => t.CustomerId == customerId && t.Type == TransactionType.Sale);
         }
     }
 }

@@ -23,6 +23,16 @@ public class ManufacturersController : ApiControllerBase
         return FromResult(result, "Manufacturer created successfully");
     }
 
+    /// <summary>Corrects the calling manufacturer's profile.</summary>
+    [HttpPut("me")]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UpdateMine([FromBody] UpdateManufacturerProfileCommand command)
+    {
+        var result = await Messages.Dispatch(command);
+        return FromResult(result, "Manufacturer updated successfully");
+    }
+
     [HttpGet("me")]
     [ProducesResponseType(typeof(ApiResponse<ManufacturerDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]

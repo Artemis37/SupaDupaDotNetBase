@@ -1,41 +1,80 @@
-# SupaDupa API tester (Angular)
+# SupaDupa UI (Angular)
 
-A small Angular 22 UI for clicking through the APIs by hand.
+An Angular 22 app with three areas: a platform for manufacturers, a platform for agencies, and the Lab, where the developer
+makes demo data, simulates behaviour and runs load tests.
 
 ```bash
 npm install
 npm start            # http://localhost:4200
+npm test             # tests of the app's own logic (Node 22.18 or newer)
+npm run build        # production build in dist/supadupa-ui
 ```
 
-The services have to be running. Either both compose stacks in `docker/` (see the root README), or
-`dotnet run --launch-profile http` for each API. The dev server proxies `/svc/identity`, `/svc/manufacturer`,
-`/svc/agency`, `/svc/sync`, `/svc/sales` and `/svc/payment` to `http://localhost:5101` to `5106` (see `proxy.conf.json`), so the browser
+The services have to be running. Either the compose stacks in `docker/` (see the root README), or
+`dotnet run --launch-profile http` for each API. The dev server sends `/svc/identity`, `/svc/manufacturer`, `/svc/agency`,
+`/svc/sync`, `/svc/sales`, `/svc/payment` and `/svc/loadtest` to the ports 5101 to 5107 (see `proxy.conf.json`), so the browser
 never deals with CORS or the dev certificate.
 
-## Pages
+To begin with an empty database, open **Lab → Demo data** and press **Make demo data**. It needs no login.
 
-- **Account**: register, log in, and **Seed demo data**. The seed creates a manufacturer and an agency, both
-  profiles, a model with a variant, three vehicles and a customer, all with the password `Password@1`. Every
-  account you log in with is kept, and the header dropdown switches the active one (its JWT goes on every
-  request). The **Service URLs** setting points the UI at other addresses, e.g. `https://localhost:7102`
-  when a service runs with the `https` profile (that profile redirects plain-HTTP calls to HTTPS).
-- **Manufacturer**: profile, models and variants (with available counts), vehicles (create, filter, edit,
-  delete) and the buy requests agencies have sent.
-- **Agency**: profile, the Manufacturer catalog with import by variant + quantity or by vehicle ids,
-  inventory with sell-to-customer, customers and transactions.
-- **Lab**: as admin, start or stop the scheduled sync, sync now, add mock vehicles and choose how payments behave. As an
-  agency, sell a vehicle through Sales and see what Sales and Payment each recorded. The admin login is `Admin` in the Identity
-  service's settings.
-- **Request log** (right panel): every call with its status, timing, and request/response JSON.
+## Areas
+
+**Manufacturer**
+
+| Section | What it does |
+|---------|--------------|
+| Vehicles | Search and filter; add, edit and delete. Sold vehicles can't be changed |
+| Models | Search; a model opens to its variants; add, edit and delete both |
+| Buy requests | What agencies bought; a request opens to its vehicles |
+| Company | The profile |
+
+**Agency**
+
+| Section | What it does |
+|---------|--------------|
+| Inventory | Search and filter; sell a vehicle in stock, through the Sales and Payment services |
+| Buy vehicles | The catalog of all manufacturers; buy a number of vehicles of one variant |
+| Customers | Search; add, edit and delete |
+| Orders | Every sale and whether it worked, with the reason if not |
+| Transactions | Purchases and sales |
+| Company | The profile |
+
+A new account makes its profile first. Something that is still used can't be deleted, for example a model with variants.
+
+**Lab**
+
+| Section | What it does | Account |
+|---------|--------------|---------|
+| Demo data | Make a manufacturer and an agency, both with the password `Password@1` | None |
+| | Add mock vehicles | Admin |
+| | Import vehicles by their ids | Agency |
+| Sync and payments | Sync now, start or stop the schedule, and choose how the fake payment provider behaves | Admin |
+| Load tests | Load-test mode, hardware limits, run a load test, and the latest results | Admin |
+| Sale across services | Sell a vehicle, and compare what Sales and Payment each recorded | Agency |
+| Service addresses | Call the services at other addresses, e.g. `https://localhost:7102` when a service runs with the `https` profile (it sends plain-HTTP calls on to HTTPS) | None |
+
+The admin login is `Admin` in the settings of the Identity service.
+
+## Accounts
+
+Each area remembers its own account, and the Lab has two: one admin and one agency. The account menu at the top right of an area
+changes, adds or forgets accounts. Accounts are kept in the browser (`localStorage`). Two windows see each other's choices only
+after a reload.
+
+**Request log** in the top bar shows every call with its status, time, and the JSON of the request and the response. Calls that the
+Lab repeats by itself are left out.
 
 ## Layout
 
 ```
 src/app/
-├── core/       api.service.ts (one method per endpoint), models.ts, interceptors (JWT + request log),
-│               session.service.ts (saved accounts), config.service.ts (base URLs)
-├── shared/     action.ts (busy/error/success state), status, pager, role guard, request log panel
-└── pages/      account, manufacturer, agency, lab
+├── core/       api.service.ts (one method per endpoint, one client per account), models.ts, accounts.ts and
+│               session.service.ts (accounts, and the one of each area), config.service.ts (addresses), request log
+├── shared/     area.ts (header, account menu, sign-in), sections, tables (paged-list.ts, list.ts), dialog, confirm, picker,
+│               toasts, action.ts (busy/error/success), and the company profile of both platforms
+└── pages/      manufacturer, agency, lab: a routes.ts each, and a component per section
 ```
 
-`npm run build` produces a production build in `dist/supadupa-ui`.
+- A page gets its `ApiService` from its area. It keeps the account it was made with, and the page is made anew when the account changes.
+- The classes for the pages are listed at the top of `src/styles.css`.
+- `npm test` runs `*.spec.ts` with the test runner of Node, without extra packages. It covers plain logic, not components.

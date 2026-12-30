@@ -28,13 +28,6 @@ export class ConfigService {
     return this.baseUrls()[service].replace(/\/+$/, '') + path;
   }
 
-  /** Which service a request URL belongs to, or null if it's not one of ours. */
-  serviceOf(url: string): ServiceName | null {
-    const urls = this.baseUrls();
-    const match = (Object.keys(urls) as ServiceName[]).find((s) => url.startsWith(urls[s].replace(/\/+$/, '') + '/'));
-    return match ?? null;
-  }
-
   save(urls: BaseUrls): void {
     this.baseUrls.set({ ...urls });
     writeJson(STORAGE_KEY, urls);

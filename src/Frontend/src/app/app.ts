@@ -1,7 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { SessionService } from './core/session.service';
+import { readJson, writeJson } from './core/storage';
 import { RequestLogComponent } from './shared/request-log';
+
+const SHOW_LOG_KEY = 'supadupa.showRequestLog';
 
 @Component({
   selector: 'app-root',
@@ -10,10 +12,15 @@ import { RequestLogComponent } from './shared/request-log';
   styleUrl: './app.css',
 })
 export class App {
-  protected readonly session = inject(SessionService);
-  protected readonly showLog = signal(true);
+  protected readonly areas = [
+    { path: 'manufacturer', label: 'Manufacturer' },
+    { path: 'agency', label: 'Agency' },
+    { path: 'lab', label: 'Lab' },
+  ];
+  protected readonly showLog = signal(readJson<unknown>(SHOW_LOG_KEY, false) === true);
 
-  switchTo(username: string): void {
-    this.session.activate(username || null);
+  toggleLog(): void {
+    this.showLog.update((show) => !show);
+    writeJson(SHOW_LOG_KEY, this.showLog());
   }
 }

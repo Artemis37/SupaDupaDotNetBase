@@ -1,0 +1,45 @@
+<header class="page-head"><h1>Demo data</h1></header>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h2>Manufacturer and agency</h2>
+      <div class="muted small">Needs no account</div>
+    </div>
+  </div>
+  <p>Makes a new manufacturer with a model, a variant and three vehicles, and a new agency with a customer. Every time you do this, you get another pair.</p>
+  <div class="button-row">
+    <button type="button" (click)="makePair()" [disabled]="making.busy()">{{ making.busy() ? 'Making demo data…' : 'Make demo data' }}</button>
+  </div>
+
+  <!-- @BR-platform-ui-024: the finished steps stay when a later one fails. -->
+  <ul class="steps" aria-live="polite" aria-label="Finished steps">
+    @for (step of steps(); track $index) { <li>{{ step }}</li> }
+  </ul>
+  <app-status [action]="making" />
+
+  @if (pair(); as p) {
+    <dl class="facts">
+      <dt>Manufacturer</dt><dd><code>{{ p.manufacturer }}</code></dd>
+      <dt>Agency</dt><dd><code>{{ p.agency }}</code></dd>
+      <dt>Password</dt><dd><code>{{ password }}</code> for both</dd>
+    </dl>
+    <p class="link-row">
+      <a routerLink="/manufacturer" (click)="use('manufacturer', p.manufacturer)">Open Manufacturer as {{ p.manufacturer }}</a>
+      <a routerLink="/agency" (click)="use('agency', p.agency)">Open Agency as {{ p.agency }}</a>
+    </p>
+  }
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <app-area area="labAdmin" title="Mock vehicles" [content]="mockVehicles" [inCard]="true">
+      <p>Adds random vehicles to the made-up manufacturer Mock Motors. Every agency can buy them.</p>
+    </app-area>
+  </section>
+  <section class="card">
+    <app-area area="labAgency" title="Import by vehicle id" [content]="importById" [inCard]="true">
+      <p>Buys exactly the vehicles you name, for the agency of this account.</p>
+    </app-area>
+  </section>
+</div>

@@ -1,0 +1,49 @@
+<header class="page-head"><h1>Buy requests</h1></header>
+
+<section class="table-card">
+  <app-list [list]="buyRequests" empty="No buy requests yet. One appears here when an agency buys your vehicles.">
+    <table>
+      <thead>
+        <tr><th>Number</th><th>Date</th><th>Agency</th><th class="num">Vehicles</th><th class="num">Total</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        @for (r of buyRequests.page()?.items; track r.id) {
+          <tr class="clickable" (click)="toggle(r.id)">
+            <td>
+              <button type="button" class="row-toggle" [attr.aria-label]="'Buy request ' + r.id" [attr.aria-expanded]="opened() === r.id">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>{{ r.id }}
+              </button>
+            </td>
+            <td>{{ r.requestedAt | date: 'MMM d, y, h:mm a' }}</td>
+            <td><code [title]="r.agencyId">{{ r.agencyId.slice(0, 8) }}</code></td>
+            <td class="num">{{ r.vehicles.length | number }}</td>
+            <td class="num">{{ r.totalAmount | currency }}</td>
+            <td><span class="badge" [attr.data-status]="r.status">{{ r.status }}</span></td>
+          </tr>
+          @if (opened() === r.id) {
+            <tr class="detail-row">
+              <td colspan="6">
+                <p>Agency <code>{{ r.agencyId }}</code></p>
+                <table>
+                  <thead>
+                    <tr><th>VIN</th><th>Model and variant</th><th>Color</th><th class="num">Price paid</th></tr>
+                  </thead>
+                  <tbody>
+                    @for (v of r.vehicles; track v.vehicleId) {
+                      <tr>
+                        <td class="mono">{{ v.vin }}</td>
+                        <td>{{ v.modelName }} <span class="muted">{{ v.variantName }}</span></td>
+                        <td>{{ v.color }}</td>
+                        <td class="num">{{ v.unitPrice | currency }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </app-list>
+</section>

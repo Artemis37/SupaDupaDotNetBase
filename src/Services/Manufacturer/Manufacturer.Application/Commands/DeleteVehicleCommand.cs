@@ -34,11 +34,13 @@ public class DeleteVehicleCommandHandler : ICommandHandler<DeleteVehicleCommand>
             return Result.Fail("Vehicle not found");
         }
 
+        // @BR-platform-ui-001
         if (vehicle.ManufacturerId != _currentUser.TenantId)
         {
             return Result.Fail("Unauthorized to delete this vehicle");
         }
 
+        // @BR-platform-ui-010: the new concurrency stamp below also refuses a purchase that happens meanwhile.
         if (vehicle.Status != VehicleStatus.Available)
         {
             return Result.Fail("Sold vehicles cannot be deleted");

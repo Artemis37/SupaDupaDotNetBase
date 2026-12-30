@@ -3,7 +3,7 @@ import { ApiError } from '../core/api.service';
 
 /**
  * Busy/error/success state for one button or form. `run` clears the previous outcome,
- * awaits the call and keeps the ApiError for <app-error> to show.
+ * awaits the call and keeps the ApiError for <app-status> to show.
  */
 export class Action {
   readonly busy = signal(false);

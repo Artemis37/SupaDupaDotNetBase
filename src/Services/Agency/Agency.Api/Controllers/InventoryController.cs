@@ -20,6 +20,7 @@ public class InventoryController : ApiControllerBase
     public async Task<IActionResult> GetAll(
         [FromQuery] ImportedVehicleStatus? status,
         [FromQuery] string? searchText,
+        [FromQuery] List<int>? ids,
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 10)
     {
@@ -27,6 +28,7 @@ public class InventoryController : ApiControllerBase
         {
             Status = status,
             SearchText = searchText,
+            Ids = ids,
             PageNumber = pageNumber,
             PageSize = pageSize
         });
@@ -45,6 +47,8 @@ public class InventoryController : ApiControllerBase
     }
 
     /// <summary>Sells an in-stock vehicle to a customer and records the sale transaction.</summary>
+    // @ADR-platform-ui-006
+    // Kept as it is: the Sales service and the load tests call it with the agency's login.
     [HttpPost("{id:int}/sell")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]

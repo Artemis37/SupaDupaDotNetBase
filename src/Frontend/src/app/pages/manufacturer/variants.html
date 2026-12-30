@@ -1,0 +1,40 @@
+@if (model().variants.length > 0) {
+  <table>
+    <thead>
+      <tr><th>Variant</th><th class="num">Price</th><th class="num">Vehicles available</th><th><span class="sr-only">Actions</span></th></tr>
+    </thead>
+    <tbody>
+      @for (v of model().variants; track v.id) {
+        <tr>
+          <td>{{ v.name }}</td>
+          <td class="num">{{ v.price | currency }}</td>
+          <td class="num">{{ v.availableCount | number }}</td>
+          <td class="actions">
+            <button type="button" class="btn-quiet" [attr.aria-label]="'Edit ' + v.name" (click)="edit(v)">Edit</button>
+            <button type="button" class="btn-quiet btn-danger" [attr.aria-label]="'Delete ' + v.name" (click)="toDelete.set(v)">Delete</button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+} @else {
+  <p class="muted">No variants yet. Vehicles are added to a variant, so this model needs at least one.</p>
+}
+<button type="button" class="btn-secondary btn-small" (click)="add()">Add variant</button>
+
+@if (editing(); as form) {
+  <app-dialog [title]="form.id === null ? 'Add variant of ' + model().name : 'Edit variant of ' + model().name" [submitLabel]="form.id === null ? 'Add variant' : 'Save'"
+    [action]="saving" (submitted)="save(form)" (closed)="editing.set(null)">
+    <label>Name <input [(ngModel)]="form.name" required maxlength="100" /></label>
+    <label>Price in US dollars
+      <input type="number" inputmode="decimal" min="0.01" max="1000000000" step="0.01" [(ngModel)]="form.price" required />
+      @if (form.id !== null) { <small class="hint">A new price counts for later purchases. Earlier buy requests keep theirs.</small> }
+    </label>
+  </app-dialog>
+}
+
+@if (toDelete(); as v) {
+  <app-confirm title="Delete variant" [action]="deleting" (confirmed)="remove(v)" (closed)="toDelete.set(null)">
+    <p>Delete the variant <strong>{{ v.name }}</strong> of {{ model().name }}? This can't be undone.</p>
+  </app-confirm>
+}

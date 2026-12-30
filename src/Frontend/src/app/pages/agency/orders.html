@@ -1,0 +1,47 @@
+<header class="page-head"><h1>Orders</h1></header>
+
+<div class="toolbar">
+  <label>Status
+    <select [ngModel]="orders.filter().status" (ngModelChange)="orders.setFilter({ status: $event })">
+      <option [ngValue]="null">All</option>
+      <option ngValue="Completed">Completed</option>
+      <option ngValue="Failed">Failed</option>
+      <option ngValue="Pending">Pending</option>
+    </select>
+  </label>
+</div>
+
+<section class="table-card">
+  @if (namesMissing()) {
+    <div class="list-error muted" role="status">
+      <span>Some names couldn't be loaded, so you see numbers instead.</span>
+      <button type="button" class="btn-secondary btn-small" [disabled]="orders.loading()" (click)="orders.reload()">Try again</button>
+    </div>
+  }
+  <app-list [list]="orders" empty="No orders yet. Selling a vehicle from your inventory makes one." noMatch="No order has this status.">
+    <button emptyAction type="button" routerLink="../inventory">Go to inventory</button>
+    <table>
+      <thead>
+        <tr><th>Number</th><th>Date</th><th>VIN</th><th>Vehicle</th><th>Customer</th><th class="num">Amount</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        @for (o of orders.page()?.items; track o.id) {
+          <tr>
+            <td>{{ o.id }}</td>
+            <td>{{ o.createdAt | date: 'MMM d, y, h:mm a' }}</td>
+            <td class="mono">{{ o.vehicle?.vin }}</td>
+            <td>
+              @if (o.vehicle; as v) { {{ v.modelName }} <span class="muted">{{ v.variantName }}</span> } @else { Vehicle #{{ o.importedVehicleId }} }
+            </td>
+            <td>{{ o.customer?.fullName ?? 'Customer #' + o.customerId }}</td>
+            <td class="num">{{ o.amount | currency }}</td>
+            <td>
+              <span class="badge" [attr.data-status]="o.status">{{ o.status }}</span>
+              @if (o.status === 'Failed') { <span class="muted small">{{ failureText(o.failureReason) }}</span> }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </app-list>
+</section>

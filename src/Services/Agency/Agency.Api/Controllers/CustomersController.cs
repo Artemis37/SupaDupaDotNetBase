@@ -27,16 +27,45 @@ public class CustomersController : ApiControllerBase
     [ProducesResponseType(typeof(ApiResponse<PagedResult<CustomerDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAll(
         [FromQuery] string? searchText,
+        [FromQuery] List<int>? ids,
         [FromQuery] int pageNumber = 1,
         [FromQuery] int pageSize = 10)
     {
         var result = await Messages.Dispatch(new GetCustomersQuery
         {
             SearchText = searchText,
+            Ids = ids,
             PageNumber = pageNumber,
             PageSize = pageSize
         });
 
         return Success(result, "Customers retrieved successfully");
+    }
+
+    /// <summary>Corrects a customer.</summary>
+    [HttpPut("{id:int}")]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Update([FromRoute] int id, [FromBody] UpdateCustomerRequest request)
+    {
+        var result = await Messages.Dispatch(new UpdateCustomerCommand
+        {
+            Id = id,
+            FullName = request.FullName,
+            Email = request.Email,
+            PhoneNumber = request.PhoneNumber
+        });
+
+        return FromResult(result, "Customer updated successfully");
+    }
+
+    /// <summary>Removes a customer who has bought nothing.</summary>
+    [HttpDelete("{id:int}")]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Delete([FromRoute] int id)
+    {
+        var result = await Messages.Dispatch(new DeleteCustomerCommand { Id = id });
+        return FromResult(result, "Customer deleted successfully");
     }
 }

@@ -20,6 +20,16 @@ namespace Agency.Application.Queries
         public int PageSize { get; set; } = 10;
     }
 
+    /// <summary>A paged list that can be narrowed to known records.</summary>
+    public abstract class PagedLookupQuery : PagedQuery
+    {
+        public const int MaxIds = 100;
+
+        /// <summary>Returns only these records. Leave empty for all.</summary>
+        [MaxLength(MaxIds, ErrorMessage = "Ids must not be more than 100")]
+        public List<int>? Ids { get; set; }
+    }
+
     public class GetMyAgencyQuery : IQuery<AgencyDto?>
     {
     }
@@ -48,7 +58,7 @@ namespace Agency.Application.Queries
         }
     }
 
-    public class GetInventoryQuery : PagedQuery, IQuery<PagedResult<InventoryItemDto>>
+    public class GetInventoryQuery : PagedLookupQuery, IQuery<PagedResult<InventoryItemDto>>
     {
         public ImportedVehicleStatus? Status { get; set; }
 
@@ -70,7 +80,7 @@ namespace Agency.Application.Queries
         public async Task<PagedResult<InventoryItemDto>> Handle(GetInventoryQuery query)
         {
             var (items, totalCount) = await _importedVehicleRepository.GetPagedAsync(
-                query.Status, query.SearchText, query.PageNumber, query.PageSize);
+                query.Status, query.SearchText, query.Ids, query.PageNumber, query.PageSize);
 
             return new PagedResult<InventoryItemDto>
             {
@@ -82,7 +92,7 @@ namespace Agency.Application.Queries
         }
     }
 
-    public class GetCustomersQuery : PagedQuery, IQuery<PagedResult<CustomerDto>>
+    public class GetCustomersQuery : PagedLookupQuery, IQuery<PagedResult<CustomerDto>>
     {
         /// <summary>Matches part of the name, email or phone number.</summary>
         public string? SearchText { get; set; }
@@ -101,7 +111,8 @@ namespace Agency.Application.Queries
 
         public async Task<PagedResult<CustomerDto>> Handle(GetCustomersQuery query)
         {
-            var (items, totalCount) = await _customerRepository.GetPagedAsync(query.SearchText, query.PageNumber, query.PageSize);
+            var (items, totalCount) = await _customerRepository.GetPagedAsync(
+                query.SearchText, query.Ids, query.PageNumber, query.PageSize);
 
             return new PagedResult<CustomerDto>
             {

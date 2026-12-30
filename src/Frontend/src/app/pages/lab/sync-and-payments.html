@@ -1,0 +1,80 @@
+<div class="grid-2">
+  <section class="card">
+    <div class="card-head">
+      <h2>Vehicle sync</h2>
+      @if (sync.value(); as s) {
+        <span class="badge" [attr.data-status]="s.enabled ? 'Succeeded' : 'Stopped'">{{ s.enabled ? 'Schedule on' : 'Schedule off' }}</span>
+      }
+    </div>
+    <p>The Sync service copies the vehicles of all manufacturers into its own database.</p>
+    @if (syncError(); as message) { <div class="alert alert-error" role="alert">{{ message }}</div> }
+    @if (sync.value(); as s) {
+      <dl class="facts">
+        <dt>Vehicles copied</dt><dd>{{ s.vehicleCount | number }}</dd>
+        <dt>Time between syncs</dt><dd>{{ s.interval }}</dd>
+        <dt>Next scheduled sync</dt><dd>{{ s.nextRunAt ? (s.nextRunAt | date: 'mediumTime') : 'None, the schedule is off' }}</dd>
+      </dl>
+      <div class="button-row">
+        <button type="button" (click)="syncNow()" [disabled]="running.busy()">{{ running.busy() ? 'Syncing…' : 'Sync now' }}</button>
+        <button type="button" class="btn-secondary" (click)="start()" [disabled]="s.enabled || switching.busy()">Start schedule</button>
+        <button type="button" class="btn-danger" (click)="stop()" [disabled]="!canStop() || switching.busy()">Stop</button>
+      </div>
+      <app-status [action]="running" />
+      <app-status [action]="switching" />
+    } @else if (!syncError()) {
+      <p class="muted" role="status">Loading…</p>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Fake payment provider</h2>
+    <p>Choose what happens to the payments of all agencies. Sales waits 10 seconds for a payment.</p>
+    @if (paymentMode()) {
+      <label>Behaviour
+        <select [ngModel]="paymentMode()" (ngModelChange)="setPaymentMode($event)">
+          @for (m of paymentModes; track m.value) { <option [ngValue]="m.value">{{ m.label }}</option> }
+        </select>
+        <small class="hint" aria-live="polite">{{ modeEffect() }}</small>
+      </label>
+      <app-status [action]="savingMode" />
+      <p class="link-row"><a routerLink="/lab/sale">Try it with a sale</a></p>
+    } @else if (loadingMode.error(); as error) {
+      <div class="alert alert-error list-error" role="alert">
+        <span>{{ error.message }}</span>
+        <button type="button" class="btn-secondary btn-small" (click)="loadPaymentMode()">Try again</button>
+      </div>
+    } @else {
+      <p class="muted" role="status">Loading…</p>
+    }
+  </section>
+</div>
+
+@if (sync.value(); as s) {
+  <h2>Latest syncs</h2>
+  <section class="table-card">
+    @if (s.recentRuns.length === 0) {
+      <div class="empty"><p>No sync has run yet.</p></div>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Number</th><th>Started by</th><th>Status</th><th>Started</th><th>Finished</th><th class="num">Vehicles read</th><th>Error</th></tr>
+          </thead>
+          <tbody>
+            @for (r of s.recentRuns; track r.id) {
+              <tr>
+                <td>{{ r.id }}</td>
+                <td>{{ r.trigger === 'Manual' ? 'Sync now' : 'Schedule' }}</td>
+                <td><span class="badge" [attr.data-status]="r.status">{{ r.status }}</span></td>
+                <td>{{ r.startedAt | date: 'MMM d, y, h:mm:ss a' }}</td>
+                <td>{{ r.finishedAt | date: 'h:mm:ss a' }}</td>
+                <td class="num">{{ r.vehiclesRead | number }}</td>
+                <td class="wrap">{{ r.error }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}

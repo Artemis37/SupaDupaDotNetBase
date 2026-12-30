@@ -5,7 +5,7 @@
 | File | Purpose |
 |---|---|
 | [`stress.js`](stress.js) | The k6 stress script: logs in once, then sends a mix of reads and writes to all three APIs. |
-| [`load-test.js`](load-test.js) | `stress.js` at a fixed rate, for the Lab page. |
+| [`load-test.js`](load-test.js) | `stress.js` at a fixed rate, for **Lab → Load tests**. |
 | `docker-compose.loadtest.yml` in [`docker/manufacturer`](../../docker/manufacturer/docker-compose.loadtest.yml) and [`docker/agency`](../../docker/agency/docker-compose.loadtest.yml) | Compose overrides that limit each API's CPU and memory and turn off rate limiting. |
 
 ## Prerequisites

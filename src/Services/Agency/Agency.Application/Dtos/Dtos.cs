@@ -51,6 +51,22 @@ namespace Agency.Application.Dtos
         public DateTime? CreatedAt { get; set; }
     }
 
+    public class UpdateCustomerRequest
+    {
+        // @BR-platform-ui-007
+        [Required(ErrorMessage = "FullName is required")]
+        [StringLength(200, MinimumLength = 2, ErrorMessage = "FullName must be between 2 and 200 characters")]
+        public string FullName { get; set; } = string.Empty;
+
+        [EmailAddress(ErrorMessage = "Email is not valid")]
+        [StringLength(254)]
+        public string? Email { get; set; }
+
+        [Phone(ErrorMessage = "PhoneNumber is not valid")]
+        [StringLength(30)]
+        public string? PhoneNumber { get; set; }
+    }
+
     public class TransactionDto
     {
         public int Id { get; set; }

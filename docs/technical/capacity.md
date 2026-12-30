@@ -35,7 +35,7 @@ Load the system, find the row that matches, change **one** thing, then measure a
 | API container memory close to its limit | API memory limit | Disk |
 | Latency high but nothing above is busy | Nothing yet: look for locks, the connection pool, or a slow Manufacturer call | All hardware |
 
-How to look: start the [monitoring](../../src/Observability/README.md), run a load test from the Lab page, open the dashboard
+How to look: start the [monitoring](../../src/Observability/README.md), run a load test under **Lab → Load tests**, open the dashboard
 [Hardware use](http://localhost:15601/app/dashboards#/view/hardware-use) and set the start and end time of the load test.
 
 - **Memory of a database server is always high.** SQL Server keeps all it can get. Too little shows as many disk reads.

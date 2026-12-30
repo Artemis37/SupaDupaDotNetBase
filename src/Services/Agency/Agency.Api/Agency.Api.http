@@ -59,3 +59,28 @@ Content-Type: application/json
 ### Transactions (type=Import|Sale)
 GET {{Agency_HostAddress}}/api/transactions
 Authorization: Bearer {{AgencyToken}}
+
+### Correct the agency profile
+PUT {{Agency_HostAddress}}/api/agencies/me
+Authorization: Bearer {{AgencyToken}}
+Content-Type: application/json
+
+{
+  "name": "City Cars",
+  "address": "2 Main Street"
+}
+
+### Correct customer 1
+PUT {{Agency_HostAddress}}/api/customers/1
+Authorization: Bearer {{AgencyToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Jane Doe",
+  "email": "jane@example.com",
+  "phoneNumber": "+1 555 0101"
+}
+
+### Delete customer 1 (refused once there is a purchase)
+DELETE {{Agency_HostAddress}}/api/customers/1
+Authorization: Bearer {{AgencyToken}}

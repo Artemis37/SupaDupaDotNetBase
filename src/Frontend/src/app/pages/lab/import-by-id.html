@@ -1,0 +1,9 @@
+<form class="fields" ngNativeValidate (ngSubmit)="submit()">
+  <label>Vehicle ids
+    <input name="ids" [(ngModel)]="ids" required autocomplete="off" placeholder="12, 13, 14"
+      pattern="[\s,]*[0-9]{1,9}([\s,]+[0-9]{1,9})*[\s,]*" title="Numbers with a comma or a space between them." />
+    <small class="hint">Up to 100, all from one manufacturer. Making demo data shows the ids of its vehicles.</small>
+  </label>
+  <app-status [action]="importing" />
+  <div class="button-row"><button type="submit" [disabled]="importing.busy()">{{ importing.busy() ? 'Importing…' : 'Import' }}</button></div>
+</form>

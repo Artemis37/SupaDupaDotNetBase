@@ -117,6 +117,7 @@ public class AgencyTests
         Assert.That(result.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
     }
 
+    // @ADR-platform-ui-006
     [Test]
     public async Task Selling_a_vehicle_records_the_sale_and_it_cannot_be_sold_twice()
     {
@@ -285,5 +286,201 @@ public class AgencyTests
 
         var sale = await client.PostAsync<object>($"api/inventory/{id}/sell", new { customerId, salePrice = 100m, orderId = 7 });
         Assert.That(sale.StatusCode, Is.EqualTo(HttpStatusCode.OK), sale.Message);
+    }
+
+    // @BR-platform-ui-002
+    [Test]
+    public async Task Customer_can_be_corrected_and_saved_unchanged()
+    {
+        var agency = _platform.Agency((await _platform.CreateAgencyAsync()).Token);
+        var id = await CreateCustomerAsync(agency);
+        var corrected = new { fullName = "Jane Roe", email = "roe@example.com", phoneNumber = "+1 555 0199" };
+
+        var update = await agency.PutAsync<object>($"api/customers/{id}", corrected);
+        Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.OK), update.Message);
+
+        var customer = (await GetCustomersAsync(agency)).Single();
+        Assert.That(
+            (customer.Id, customer.FullName, customer.Email, customer.PhoneNumber),
+            Is.EqualTo((id, "Jane Roe", "roe@example.com", "+1 555 0199")));
+
+        // @BR-platform-ui-007
+        var unchanged = await agency.PutAsync<object>($"api/customers/{id}", corrected);
+        Assert.That(unchanged.StatusCode, Is.EqualTo(HttpStatusCode.OK), unchanged.Message);
+    }
+
+    // @BR-platform-ui-007
+    [TestCase("", "jane@example.com", "+1 555 0100")]
+    [TestCase("Jane Doe", "not-an-email", "+1 555 0100")]
+    [TestCase("Jane Doe", "jane@example.com", "not a phone")]
+    public async Task Customer_correction_must_meet_the_requirements_of_a_new_customer(string fullName, string email, string phoneNumber)
+    {
+        var agency = _platform.Agency((await _platform.CreateAgencyAsync()).Token);
+        var id = await CreateCustomerAsync(agency);
+
+        var update = await agency.PutAsync<object>($"api/customers/{id}", new { fullName, email, phoneNumber });
+
+        Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), update.Message);
+        Assert.That((await GetCustomersAsync(agency)).Single().FullName, Is.EqualTo("Jane Doe"));
+    }
+
+    // @BR-platform-ui-002
+    [Test]
+    public async Task Agency_cannot_change_or_delete_a_customer_of_another_agency()
+    {
+        var owner = await _platform.CreateAgencyAsync();
+        var ownerClient = _platform.Agency(owner.Token);
+        var id = await CreateCustomerAsync(ownerClient);
+
+        // One other agency in the owner's shard (only the agency filter separates them) and one in the other shard.
+        var others = new[] { await CreateAgencyOnShardAsync(owner, sameShard: true), await CreateAgencyOnShardAsync(owner, sameShard: false) };
+
+        foreach (var other in others)
+        {
+            var client = _platform.Agency(other.Token);
+
+            var update = await client.PutAsync<object>($"api/customers/{id}", new { fullName = "Taken Over" });
+            Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(update.Message, Is.EqualTo("Customer not found"));
+
+            var delete = await client.DeleteAsync<object>($"api/customers/{id}");
+            Assert.That(delete.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(delete.Message, Is.EqualTo("Customer not found"));
+        }
+
+        Assert.That((await GetCustomersAsync(ownerClient)).Single().FullName, Is.EqualTo("Jane Doe"));
+    }
+
+    // @BR-platform-ui-002
+    // @BR-platform-ui-011
+    [Test]
+    public async Task Customer_without_purchases_can_be_deleted()
+    {
+        var agency = _platform.Agency((await _platform.CreateAgencyAsync()).Token);
+        var id = await CreateCustomerAsync(agency);
+
+        var delete = await agency.DeleteAsync<object>($"api/customers/{id}");
+
+        Assert.That(delete.StatusCode, Is.EqualTo(HttpStatusCode.OK), delete.Message);
+        Assert.That(await GetCustomersAsync(agency), Is.Empty);
+    }
+
+    // @BR-platform-ui-011
+    [Test]
+    public async Task Customer_who_bought_a_vehicle_cannot_be_deleted()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync();
+        var stock = await _platform.AddStockAsync(manufacturer, vehicleCount: 1);
+        var agency = _platform.Agency((await _platform.CreateAgencyAsync()).Token);
+        var import = await agency.PostAsync<ImportResultDto>("api/imports", new { variantId = stock.VariantId, quantity = 1 });
+        var id = await CreateCustomerAsync(agency);
+        var sale = await agency.PostAsync<object>(
+            $"api/inventory/{import.Data.Vehicles.Single().Id}/sell", new { customerId = id, salePrice = 1_000m });
+        Assert.That(sale.StatusCode, Is.EqualTo(HttpStatusCode.OK), sale.Message);
+
+        var delete = await agency.DeleteAsync<object>($"api/customers/{id}");
+
+        Assert.That(delete.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(delete.Message, Is.EqualTo("Customer has purchases and can't be deleted"));
+        Assert.That((await GetCustomersAsync(agency)).Single().Id, Is.EqualTo(id));
+    }
+
+    // @BR-platform-ui-008
+    [Test]
+    public async Task Agency_can_correct_its_profile()
+    {
+        var agency = _platform.Agency((await _platform.CreateAgencyAsync()).Token);
+
+        var update = await agency.PutAsync<object>("api/agencies/me", new { name = "Hanoi Cars", address = "2 New Street" });
+        Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.OK), update.Message);
+
+        var profile = (await agency.GetAsync<AgencyDto>("api/agencies/me")).Data;
+        Assert.That((profile.Name, profile.Address), Is.EqualTo(("Hanoi Cars", "2 New Street")));
+
+        // @BR-platform-ui-007
+        var invalid = await agency.PutAsync<object>("api/agencies/me", new { name = "" });
+        Assert.That(invalid.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    // @BR-platform-ui-008
+    [Test]
+    public async Task Agency_profile_cannot_be_corrected_before_it_exists()
+    {
+        var account = await _platform.RegisterAsync(AccountRole.Agency);
+
+        var update = await _platform.Agency(account.Token).PutAsync<object>("api/agencies/me", new { name = "Hanoi Cars" });
+
+        Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(update.Message, Is.EqualTo("Agency profile not found. Create it first"));
+    }
+
+    [Test]
+    public async Task Customers_and_inventory_can_be_looked_up_by_ids()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync();
+        var stock = await _platform.AddStockAsync(manufacturer, vehicleCount: 4);
+        var owner = await _platform.CreateAgencyAsync();
+        var client = _platform.Agency(owner.Token);
+        var other = _platform.Agency((await CreateAgencyOnShardAsync(owner, sameShard: true)).Token);
+
+        var customers = new[] { await CreateCustomerAsync(client), await CreateCustomerAsync(client), await CreateCustomerAsync(client) };
+        var foreignCustomer = await CreateCustomerAsync(other);
+        var vehicles = (await client.PostAsync<ImportResultDto>("api/imports", new { variantId = stock.VariantId, quantity = 3 }))
+            .Data.Vehicles.Select(v => v.Id).ToList();
+        var foreignVehicle = (await other.PostAsync<ImportResultDto>("api/imports", new { variantId = stock.VariantId, quantity = 1 }))
+            .Data.Vehicles.Single().Id;
+
+        var foundCustomers = await client.GetAsync<PagedResult<CustomerDto>>(
+            $"api/customers?ids={customers[0]}&ids={customers[2]}&ids={foreignCustomer}");
+        Assert.That(foundCustomers.Data.Items.Select(c => c.Id), Is.EquivalentTo(new[] { customers[0], customers[2] }));
+        Assert.That(foundCustomers.Data.TotalCount, Is.EqualTo(2));
+
+        var foundVehicles = await client.GetAsync<PagedResult<InventoryItemDto>>(
+            $"api/inventory?ids={vehicles[0]}&ids={vehicles[2]}&ids={foreignVehicle}");
+        Assert.That(foundVehicles.Data.Items.Select(v => v.Id), Is.EquivalentTo(new[] { vehicles[0], vehicles[2] }));
+        Assert.That(foundVehicles.Data.TotalCount, Is.EqualTo(2));
+    }
+
+    [TestCase("api/customers")]
+    [TestCase("api/inventory")]
+    public async Task Lookup_takes_at_most_100_ids(string url)
+    {
+        var agency = _platform.Agency((await _platform.CreateAgencyAsync()).Token);
+        string Query(int count) => url + "?" + string.Join("&", Enumerable.Range(1, count).Select(id => $"ids={id}"));
+
+        var atLimit = await agency.GetAsync<object>(Query(100));
+        var overLimit = await agency.GetAsync<object>(Query(101));
+
+        Assert.That(atLimit.StatusCode, Is.EqualTo(HttpStatusCode.OK), atLimit.Message);
+        Assert.That(overLimit.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+    }
+
+    private static async Task<int> CreateCustomerAsync(ApiClient agency)
+    {
+        var created = await agency.PostAsync<int>(
+            "api/customers", new { fullName = "Jane Doe", email = "jane@example.com", phoneNumber = "+1 555 0100" });
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.OK), created.Message);
+
+        return created.Data;
+    }
+
+    private static async Task<List<CustomerDto>> GetCustomersAsync(ApiClient agency) =>
+        (await agency.GetAsync<PagedResult<CustomerDto>>("api/customers")).Data.Items;
+
+    private async Task<TestAccount> CreateAgencyOnShardAsync(TestAccount neighbour, bool sameShard)
+    {
+        var resolver = _platform.AgencyApi.Services.GetRequiredService<IShardResolver>();
+        var shard = resolver.Resolve(neighbour.TenantId).Name;
+
+        for (var attempt = 0; attempt < 40; attempt++)
+        {
+            var agency = await _platform.CreateAgencyAsync();
+            if ((resolver.Resolve(agency.TenantId).Name == shard) == sameShard)
+            {
+                return agency;
+            }
+        }
+
+        throw new AssertionException("No agency landed on the wanted shard");
     }
 }
