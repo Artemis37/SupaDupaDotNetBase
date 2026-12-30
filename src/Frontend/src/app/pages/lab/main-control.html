@@ -1,9 +1,9 @@
-<header class="page-head"><h1>Demo data</h1></header>
+<header class="page-head"><h1>Main control</h1></header>
 
 <section class="card">
   <div class="card-head">
     <div>
-      <h2>Manufacturer and agency</h2>
+      <h2>Demo data</h2>
       <div class="muted small">Needs no account</div>
     </div>
   </div>
@@ -14,11 +14,11 @@
 
   <!-- @BR-platform-ui-024: the finished steps stay when a later one fails. -->
   <ul class="steps" aria-live="polite" aria-label="Finished steps">
-    @for (step of steps(); track $index) { <li>{{ step }}</li> }
+    @if (showsResult()) { @for (step of steps(); track $index) { <li>{{ step }}</li> } }
   </ul>
-  <app-status [action]="making" />
+  @if (showsResult()) { <app-status [action]="making" /> }
 
-  @if (pair(); as p) {
+  @if (showsResult() && pair(); as p) {
     <dl class="facts">
       <dt>Manufacturer</dt><dd><code>{{ p.manufacturer }}</code></dd>
       <dt>Agency</dt><dd><code>{{ p.agency }}</code></dd>
@@ -43,3 +43,9 @@
     </app-area>
   </section>
 </div>
+
+<section class="card">
+  <app-area area="labAdmin" title="Wipe all data" [content]="wipe" [inCard]="true">
+    <p>Deletes everything in all services, so that a load test or new data starts from nothing.</p>
+  </app-area>
+</section>

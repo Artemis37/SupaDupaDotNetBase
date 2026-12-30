@@ -1,6 +1,8 @@
 // Shapes of the SupaDupa APIs. Enums are serialized as strings (JsonStringEnumConverter).
 
 export type ServiceName = 'identity' | 'manufacturer' | 'agency' | 'sync' | 'sales' | 'payment' | 'loadtest';
+/** LoadTest has no database. */
+export type WipedService = Exclude<ServiceName, 'loadtest'>;
 
 export type AccountRole = 'Manufacturer' | 'Agency' | 'Admin';
 export type VehicleType = 'Motorcycle' | 'Car';

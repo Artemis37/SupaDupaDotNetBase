@@ -31,11 +31,11 @@ Screens: Main control, Wipe dialog.
 
 **Owns:** `@BR-main-control-003`, `@BR-main-control-005`, `@BR-main-control-006`, `@BR-main-control-007`
 
-- [ ] Failing test in `accounts.spec.ts`: only the admin accounts are kept
-- [ ] Rename the page and its path, add `wipe.ts` with the card and the dialog
-- [ ] `npm test` and `npm run build` pass
+- [x] Failing test in `accounts.spec.ts`: only the admin accounts are kept
+- [x] Rename the page and its path, add `wipe.ts` with the card and the dialog
+- [x] `npm test` and `npm run build` pass
 
 ### Task 3: Docs and check
 
-- [ ] README files, glossary, known problems 33 and 34
-- [ ] The real SQL and the screens on a separate SQL Server
+- [x] README files, glossary, known problems 33 and 34
+- [x] The real SQL and the screens on a separate SQL Server

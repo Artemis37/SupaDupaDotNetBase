@@ -30,3 +30,12 @@ Content-Type: application/json
   "username": "acme-motors",
   "password": "Str0ng!Passw0rd"
 }
+
+### Delete ALL data of this service (token of the admin). The Lab does this for every service
+POST {{Identity_HostAddress}}/api/wipe
+Authorization: Bearer paste-admin-token-here
+Content-Type: application/json
+
+{
+  "password": "Password@1"
+}

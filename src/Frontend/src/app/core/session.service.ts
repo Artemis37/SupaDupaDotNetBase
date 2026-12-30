@@ -48,6 +48,12 @@ export class SessionService {
     this.change((s) => stored.forget(s, username));
   }
 
+  // @BR-main-control-006
+  /** After a wipe: only the admin still exists, because it is a setting and not a row. */
+  forgetWiped(): void {
+    this.change((s) => stored.keepRole(s, 'Admin'));
+  }
+
   isExpired(session: Session): boolean {
     return this.refused().has(session.token) || new Date(session.expiresAt).getTime() <= Date.now();
   }

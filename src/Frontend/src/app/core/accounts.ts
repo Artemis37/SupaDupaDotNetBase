@@ -65,6 +65,13 @@ export function forget(s: StoredAccounts, username: string): StoredAccounts {
   return { sessions, selected: fitting(sessions, s.selected) };
 }
 
+// @BR-main-control-006
+/** Forgets every account with another role. */
+export function keepRole(s: StoredAccounts, role: AccountRole): StoredAccounts {
+  const sessions = s.sessions.filter((session) => session.role === role);
+  return { sessions, selected: fitting(sessions, s.selected) };
+}
+
 // @ADR-platform-ui-002
 /** The accounts as another window left them, with the choices of this window. */
 export function withChoicesOf(stored: StoredAccounts, own: StoredAccounts): StoredAccounts {

@@ -3,7 +3,8 @@
 The Sync, Sales and Payment services, and the editing and deleting in Manufacturer and Agency, are the simplest version that works. No resilience or consistency pattern is applied yet. These are the problems that leaves, to fix one at a time.
 
 Problems 1-5, 7, 8, 10, 13-16 and 19 were seen on the running Docker stack on 2026-12-25, problems 24 and 25 in load tests on
-2026-12-28, and problems 26, 28 and 30 on the services in memory on 2026-12-30. The others follow from reading the code.
+2026-12-28, problems 26, 28 and 30 on the services in memory on 2026-12-30, and problem 33 on a separate copy of the services on
+2026-12-30. The others follow from reading the code.
 Problems 1 and 2 also have a test (category `KnownProblem` in `tests/IntegrationTests`) that must change once they are fixed.
 
 "Manufacturer", "Agency" and "Lab" below are the areas of the [test UI](../../src/Frontend/README.md). In the Lab, payments are set under **Sync and payments**. Sell under
@@ -29,7 +30,7 @@ To stop a service, name its stack: `docker compose -f docker/agency/docker-compo
 
 | # | Problem | How to see it |
 |---|---------|---------------|
-| 8 | Every sync reads all vehicles again, even when nothing changed | Lab: add 10,000 mock vehicles (Demo data), then press "Sync now" twice (Sync and payments) |
+| 8 | Every sync reads all vehicles again, even when nothing changed | Lab: add 10,000 mock vehicles (Main control), then press "Sync now" twice (Sync and payments) |
 | 9 | A failed or stopped sync starts again from the first vehicle | Lab: press "Stop" during a sync, then "Sync now" |
 | 10 | Two syncs can run at once (manual and scheduled, or two copies of the service) and collide on the same rows | Press "Sync now" in two browser tabs on an empty Sync database |
 | 11 | Vehicles deleted in Manufacturer stay in the copy | Delete a vehicle in Manufacturer, then sync. "Vehicles copied" in the Lab stays the same |
@@ -65,6 +66,13 @@ To stop a service, name its stack: `docker compose -f docker/agency/docker-compo
 | 30 | A manufacturer or model that gets a new name keeps its old name in an agency's stock, until the agency imports vehicles of that model again | Buy a vehicle in Agency, change the name of its model in Manufacturer, and look at the inventory of the agency |
 | 31 | An agency can pay another price than the one it agreed to, when the manufacturer changes the price in between. The agency is told only afterwards. | Agency, Buy vehicles: open the purchase of a variant. Change the price of that variant in Manufacturer in a second tab, then buy |
 | 32 | A customer who is deleted in the last step of a sale leaves a sale without a customer | Read `CustomerAndSaleCommands.cs` and `DeleteCustomerCommand.cs`: one reads the customer, the other counts the sales, and both save after that. Pause both in a debugger before they save |
+
+## Wiping all data (Lab → every service)
+
+| # | Problem | How to see it |
+|---|---------|---------------|
+| 33 | A wipe can stop halfway, because each service is wiped by its own call. Until the next wipe, the services don't fit together: Sales can have orders of agencies that no longer exist. | Stop `sales`, then Lab, Main control: "Wipe all data". Identity, Manufacturer and Agency are empty, the others aren't |
+| 34 | Whoever works during a wipe can leave rows behind, for example a sync that writes its last vehicles after the wipe. A login from before the wipe also keeps working until it expires, up to an hour, for an account that is gone. | Copy a manufacturer's token from the browser's `localStorage`, wipe, and call `POST /api/manufacturers` with it |
 
 ## Load tests (LoadTest → Docker)
 
