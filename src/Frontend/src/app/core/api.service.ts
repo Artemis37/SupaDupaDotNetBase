@@ -228,8 +228,11 @@ export class ApiService {
     return this.send<OrderDto>('POST', 'sales', '/api/orders', body);
   }
 
-  getOrders() {
-    return this.send<OrderDto[]>('GET', 'sales', '/api/orders');
+  /** The 20 latest orders. */
+  async getOrders() {
+    // @ADR-platform-ui-003
+    const page = await this.send<PagedResult<OrderDto>>('GET', 'sales', '/api/orders', undefined, { pageSize: 20 });
+    return page.items;
   }
 
   getPayments() {

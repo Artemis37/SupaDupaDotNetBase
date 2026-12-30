@@ -23,18 +23,21 @@ namespace Agency.Domain.Repositories
     {
         /// <summary>Imported vehicles of the calling agency, with vehicle, variant and model loaded.</summary>
         Task<(List<ImportedVehicle> Items, int TotalCount)> GetPagedAsync(
-            ImportedVehicleStatus? status, string? searchText, int pageNumber, int pageSize);
+            ImportedVehicleStatus? status, string? searchText, IReadOnlyCollection<int>? ids, int pageNumber, int pageSize);
 
         Task<List<ImportedVehicle>> GetByIdsWithDetailsAsync(IReadOnlyCollection<int> ids);
     }
 
     public interface ICustomerRepository : IRepository<Customer>
     {
-        Task<(List<Customer> Items, int TotalCount)> GetPagedAsync(string? searchText, int pageNumber, int pageSize);
+        Task<(List<Customer> Items, int TotalCount)> GetPagedAsync(
+            string? searchText, IReadOnlyCollection<int>? ids, int pageNumber, int pageSize);
     }
 
     public interface IVehicleTransactionRepository : IRepository<VehicleTransaction>
     {
         Task<(List<VehicleTransaction> Items, int TotalCount)> GetPagedAsync(TransactionType? type, int pageNumber, int pageSize);
+
+        Task<bool> CustomerHasSalesAsync(int customerId);
     }
 }

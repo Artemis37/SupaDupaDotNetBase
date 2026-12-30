@@ -23,6 +23,16 @@ public class AgenciesController : ApiControllerBase
         return FromResult(result, "Agency created successfully");
     }
 
+    /// <summary>Corrects the calling agency's profile.</summary>
+    [HttpPut("me")]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> UpdateMine([FromBody] UpdateAgencyProfileCommand command)
+    {
+        var result = await Messages.Dispatch(command);
+        return FromResult(result, "Agency updated successfully");
+    }
+
     [HttpGet("me")]
     [ProducesResponseType(typeof(ApiResponse<AgencyDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]

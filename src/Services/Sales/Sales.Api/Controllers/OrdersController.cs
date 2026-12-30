@@ -53,17 +53,33 @@ public class OrdersController : ApiControllerBase
         return Success(order, $"Order {order.Status.ToString().ToLowerInvariant()}");
     }
 
-    /// <summary>The agency's 20 latest orders.</summary>
+    /// <summary>The agency's orders, newest first.</summary>
+    // @BR-platform-ui-015
+    // @ADR-platform-ui-003
     [HttpGet]
-    [ProducesResponseType(typeof(ApiResponse<List<Order>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetLatest()
+    [ProducesResponseType(typeof(ApiResponse<PagedResult<Order>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetAll(
+        [FromQuery] OrderStatus? status,
+        [FromQuery, Range(1, int.MaxValue, ErrorMessage = "PageNumber must be at least 1")] int pageNumber = 1,
+        [FromQuery, Range(1, 100, ErrorMessage = "PageSize must be between 1 and 100")] int pageSize = 10)
     {
-        var orders = await _db.Orders.AsNoTracking()
-            .Where(o => o.AgencyId == _currentUser.TenantId)
+        var query = _db.Orders.AsNoTracking().Where(o => o.AgencyId == _currentUser.TenantId);
+
+        if (status.HasValue)
+        {
+            query = query.Where(o => o.Status == status.Value);
+        }
+
+        var totalCount = await query.CountAsync();
+        var items = await query
             .OrderByDescending(o => o.Id)
-            .Take(20)
+            .Skip((pageNumber - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync();
 
-        return Success(orders, "Orders retrieved successfully");
+        return Success(
+            new PagedResult<Order> { Items = items, TotalCount = totalCount, PageNumber = pageNumber, PageSize = pageSize },
+            "Orders retrieved successfully");
     }
 }
