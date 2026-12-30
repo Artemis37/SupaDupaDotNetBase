@@ -33,7 +33,7 @@
   --accent-text: #ffffff;
   --accent-soft: #e8effa;
   --danger: #b3261e;
-  --danger-text: #ffffff;
+  --danger-solid: #b3261e;
   --danger-soft: #fbeae8;
   --ok: #176b3c;
   --ok-soft: #e4f3ea;
@@ -68,7 +68,7 @@
     --accent-text: #0f141c;
     --accent-soft: #1f2e48;
     --danger: #f2938a;
-    --danger-text: #2a0d0a;
+    --danger-solid: #c62f28;
     --danger-soft: #3a1f1d;
     --ok: #73d39d;
     --ok-soft: #173225;
@@ -478,6 +478,10 @@ app-account-menu {
   margin-top: 24px;
 }
 
+.grid-2 + .card {
+  margin-top: 16px;
+}
+
 .facts {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -631,9 +635,9 @@ button:disabled {
 }
 
 .btn-danger-solid {
-  background: var(--danger);
-  color: var(--danger-text);
-  border-color: var(--danger);
+  background: var(--danger-solid);
+  color: #ffffff;
+  border-color: var(--danger-solid);
 }
 
 .btn-small {

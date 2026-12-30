@@ -9,7 +9,7 @@
       <p class="muted">
         The agency of <strong>{{ username }}</strong> needs {{ s.inStock === 0 ? (s.customers === 0 ? 'a vehicle in stock and a customer' : 'a vehicle in stock') : 'a customer' }} for a sale.
         Add {{ s.inStock === 0 && s.customers === 0 ? 'them' : 'one' }} in the <a routerLink="/agency">Agency</a> platform, with the same account.
-        @if (s.inStock === 0) { A vehicle can also be <a routerLink="/lab/demo-data">imported by its id</a>. }
+        @if (s.inStock === 0) { A vehicle can also be <a routerLink="/lab/main-control">imported by its id</a>. }
       </p>
     } @else {
       <form class="fields" ngNativeValidate (ngSubmit)="sell()">
