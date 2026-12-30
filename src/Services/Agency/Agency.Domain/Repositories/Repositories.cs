@@ -1,9 +1,18 @@
 using Agency.Domain.Enums;
 using Agency.Domain.Models;
 using Shared.Application.Interfaces;
+using Shared.Application.Market;
 
 namespace Agency.Domain.Repositories
 {
+    /// <summary>Figures of every agency on every shard, whoever asks. Agencies with nothing to count are left out.</summary>
+    public interface IMarketRepository
+    {
+        Task<List<CompanySales>> GetSalesAsync(SalesPeriod period);
+
+        Task<List<CompanyStock>> GetStockAsync();
+    }
+
     public interface IAgencyRepository : IRepository<AgencyProfile>
     {
         Task<bool> ExistsAsync(Guid id);

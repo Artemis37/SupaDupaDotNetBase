@@ -3,7 +3,10 @@ using Agency.Domain.Models;
 using Agency.Domain.Repositories;
 using Agency.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Shared.Application.Market;
+using Shared.Application.Security;
 using Shared.Infrastructure.Data;
+using Shared.Infrastructure.Sharding;
 
 namespace Agency.Infrastructure.Repositories
 {
@@ -183,6 +186,74 @@ namespace Agency.Infrastructure.Repositories
                 .ToListAsync();
 
             return (items, totalCount);
+        }
+    }
+
+    // @ADR-dashboard-002
+    /// <summary>
+    /// Reads all shards one after the other, so it doesn't use the DbContext of the calling agency.
+    /// A shard that can't be read fails the whole call, because figures of only some agencies would be wrong.
+    /// </summary>
+    public class MarketRepository : IMarketRepository
+    {
+        private readonly AgencyDbContextFactory _contextFactory;
+        private readonly IShardResolver _shardResolver;
+
+        public MarketRepository(AgencyDbContextFactory contextFactory, IShardResolver shardResolver)
+        {
+            _contextFactory = contextFactory;
+            _shardResolver = shardResolver;
+        }
+
+        // @BR-dashboard-003 @BR-dashboard-007 @ADR-dashboard-005
+        public Task<List<CompanySales>> GetSalesAsync(SalesPeriod period)
+        {
+            return FromAllShardsAsync(context =>
+            {
+                var sold = VehiclesOfAllAgencies(context, ImportedVehicleStatus.Sold);
+
+                if (period.From is { } from)
+                {
+                    sold = sold.Where(v => v.SoldAt >= from);
+                }
+
+                if (period.Until is { } until)
+                {
+                    sold = sold.Where(v => v.SoldAt < until);
+                }
+
+                return sold
+                    .GroupBy(v => v.AgencyId)
+                    .Select(sales => new { AgencyId = sales.Key, Vehicles = sales.Count(), Value = sales.Sum(v => v.SalePrice ?? 0m) })
+                    .Join(context.Agencies, s => s.AgencyId, a => a.Id, (s, a) => new CompanySales(a.Name, s.Vehicles, s.Value));
+            });
+        }
+
+        // @BR-dashboard-010
+        public Task<List<CompanyStock>> GetStockAsync()
+        {
+            return FromAllShardsAsync(context => VehiclesOfAllAgencies(context, ImportedVehicleStatus.InStock)
+                .GroupBy(v => v.AgencyId)
+                .Select(stock => new { AgencyId = stock.Key, Vehicles = stock.Count() })
+                .Join(context.Agencies, s => s.AgencyId, a => a.Id, (s, a) => new CompanyStock(a.Name, s.Vehicles)));
+        }
+
+        /// <summary>The query filter limits vehicles to the calling agency. Without it, deleted ones have to be left out here.</summary>
+        private static IQueryable<ImportedVehicle> VehiclesOfAllAgencies(AgencyDbContext context, ImportedVehicleStatus status)
+        {
+            return context.ImportedVehicles.IgnoreQueryFilters().Where(v => !v.IsDeleted && v.Status == status);
+        }
+
+        private async Task<List<T>> FromAllShardsAsync<T>(Func<AgencyDbContext, IQueryable<T>> query)
+        {
+            var all = new List<T>();
+            foreach (var shard in _shardResolver.AllShards)
+            {
+                await using var context = _contextFactory.Create(shard, AnonymousCurrentUser.Instance);
+                all.AddRange(await query(context).ToListAsync());
+            }
+
+            return all;
         }
     }
 
