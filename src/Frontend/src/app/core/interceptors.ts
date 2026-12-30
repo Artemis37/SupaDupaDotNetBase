@@ -1,21 +1,7 @@
 import { HttpErrorResponse, HttpEventType, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { tap } from 'rxjs';
-import { ConfigService } from './config.service';
 import { RequestLogService, SKIP_REQUEST_LOG } from './request-log.service';
-import { SessionService } from './session.service';
-
-/** Adds the active session's JWT to calls to our services. */
-export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const config = inject(ConfigService);
-  const session = inject(SessionService).active();
-
-  if (!session || config.serviceOf(req.url) === null) {
-    return next(req);
-  }
-
-  return next(req.clone({ setHeaders: { Authorization: `Bearer ${session.token}` } }));
-};
 
 /** Records each request and its response (or error) in the request log. */
 export const requestLogInterceptor: HttpInterceptorFn = (req, next) => {

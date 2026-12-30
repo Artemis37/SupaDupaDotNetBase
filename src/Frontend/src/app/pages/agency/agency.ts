@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, effect, inject, signal, untracked } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import {
@@ -14,20 +14,19 @@ import {
   TransactionType,
   VehicleType,
 } from '../../core/models';
-import { SessionService } from '../../core/session.service';
 import { Action } from '../../shared/action';
+import { injectCompanyName } from '../../shared/area';
 import { PagerComponent } from '../../shared/pager';
-import { RoleGuardComponent } from '../../shared/role-guard';
 import { StatusComponent } from '../../shared/status';
 
 @Component({
   selector: 'app-agency-page',
-  imports: [FormsModule, DatePipe, CurrencyPipe, StatusComponent, PagerComponent, RoleGuardComponent],
+  imports: [FormsModule, DatePipe, CurrencyPipe, StatusComponent, PagerComponent],
   templateUrl: './agency.html',
 })
 export class AgencyPage {
   private readonly api = inject(ApiService);
-  private readonly session = inject(SessionService);
+  private readonly company = injectCompanyName();
 
   protected readonly vehicleTypes: VehicleType[] = ['Car', 'Motorcycle'];
   protected readonly inventoryStatuses: ImportedVehicleStatus[] = ['InStock', 'Reserved', 'Sold'];
@@ -67,13 +66,7 @@ export class AgencyPage {
   protected transactionFilter: { type: TransactionType | null; pageNumber: number } = { type: null, pageNumber: 1 };
 
   constructor() {
-    // Reload whenever a different agency account becomes active.
-    effect(() => {
-      const active = this.session.active();
-      if (active?.role === 'Agency') {
-        untracked(() => this.reloadAll());
-      }
-    });
+    this.reloadAll();
   }
 
   reloadAll(): void {
@@ -90,6 +83,7 @@ export class AgencyPage {
     this.profile.set(undefined);
     const result = await this.profileAction.run(() => this.api.getMyAgency());
     this.profile.set(result ?? null);
+    this.company.set(result?.name ?? null);
   }
 
   async createProfile(): Promise<void> {

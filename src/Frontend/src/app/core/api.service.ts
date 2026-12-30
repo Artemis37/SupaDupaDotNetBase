@@ -1,8 +1,10 @@
 import { HttpClient, HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Provider } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { Area } from './accounts';
 import { ConfigService } from './config.service';
 import { SKIP_REQUEST_LOG } from './request-log.service';
+import { SessionService } from './session.service';
 import {
   AgencyDto,
   ApiResponse,
@@ -20,6 +22,7 @@ import {
   LoginResponse,
   ManufacturerDto,
   OrderDto,
+  OrderStatus,
   PagedResult,
   PaymentDto,
   PaymentMode,
@@ -36,6 +39,16 @@ import {
   VehicleType,
 } from './models';
 
+const SERVICE_NAMES: Record<ServiceName, string> = {
+  identity: 'Identity',
+  manufacturer: 'Manufacturer',
+  agency: 'Agency',
+  sync: 'Sync',
+  sales: 'Sales',
+  payment: 'Payment',
+  loadtest: 'Load test',
+};
+
 /** A failed call, flattened from the ApiResponse error envelope (or a network failure). */
 export class ApiError extends Error {
   constructor(
@@ -47,12 +60,13 @@ export class ApiError extends Error {
     super(message);
   }
 
-  static from(error: unknown): ApiError {
+  static from(error: unknown, service?: ServiceName): ApiError {
     if (error instanceof ApiError) return error;
-    if (!(error instanceof HttpErrorResponse)) return new ApiError(String(error), 0);
+    if (!(error instanceof HttpErrorResponse)) return new ApiError(error instanceof Error ? error.message : String(error), 0);
 
-    if (error.status === 0) {
-      return new ApiError(`Can't reach ${error.url ?? 'the service'}. Is it running?`, 0);
+    // 502 and 504 come from the dev server's proxy when nothing answers behind it.
+    if ([0, 502, 504].includes(error.status)) {
+      return new ApiError(`The ${service ? SERVICE_NAMES[service] + ' ' : ''}service doesn't answer. Check that it is running.`, error.status);
     }
 
     const body = error.error as Partial<ApiResponse<unknown>> | null;
@@ -63,15 +77,14 @@ export class ApiError extends Error {
     // ASP.NET's own problem details (e.g. model binding) or an empty 401/403.
     const problem = error.error as { title?: string; errors?: Record<string, string[]> } | null;
     const fallback =
-      error.status === 502 || error.status === 504 ? `Can't reach the service behind ${error.url?.split('?')[0] ?? 'this URL'} (the dev proxy got no answer). Is it running?` :
-      error.status === 401 ? 'Unauthorized — log in, or your token expired.' :
-      error.status === 403 ? 'Forbidden — the active account has the wrong role for this endpoint.' :
+      error.status === 401 ? 'This login is no longer accepted. Log in again.' :
+      error.status === 403 ? "This account isn't allowed to do that." :
       problem?.title ?? error.message;
     return new ApiError(fallback, error.status, null, problem?.errors ?? null);
   }
 }
 
-type Params = Record<string, string | number | boolean | null | undefined>;
+type Params = Record<string, string | number | boolean | number[] | null | undefined>;
 
 // A type alias (not an interface) so it stays assignable to Params' index signature.
 export type PageQuery = {
@@ -79,10 +92,15 @@ export type PageQuery = {
   pageSize?: number;
 };
 
-@Injectable({ providedIn: 'root' })
+// @ADR-platform-ui-001
+/** The API client of one account. It sends the token it was made with for as long as it lives. */
 export class ApiService {
-  private readonly http = inject(HttpClient);
-  private readonly config = inject(ConfigService);
+  constructor(
+    private readonly http: HttpClient,
+    private readonly config: ConfigService,
+    private readonly session: SessionService,
+    private readonly token: string | null,
+  ) {}
 
   // ---------- Identity ----------
   register(body: RegisterRequest) {
@@ -102,6 +120,10 @@ export class ApiService {
     return this.send<unknown>('POST', 'manufacturer', '/api/manufacturers', body);
   }
 
+  updateManufacturer(body: { name: string; country?: string | null }) {
+    return this.send<unknown>('PUT', 'manufacturer', '/api/manufacturers/me', body);
+  }
+
   getModels() {
     return this.send<VehicleModelDto[]>('GET', 'manufacturer', '/api/models');
   }
@@ -110,8 +132,24 @@ export class ApiService {
     return this.send<number>('POST', 'manufacturer', '/api/models', body);
   }
 
+  updateModel(id: number, body: { name: string; type: VehicleType }) {
+    return this.send<unknown>('PUT', 'manufacturer', `/api/models/${id}`, body);
+  }
+
+  deleteModel(id: number) {
+    return this.send<unknown>('DELETE', 'manufacturer', `/api/models/${id}`);
+  }
+
   createVariant(modelId: number, body: { name: string; price: number }) {
     return this.send<number>('POST', 'manufacturer', `/api/models/${modelId}/variants`, body);
+  }
+
+  updateVariant(modelId: number, id: number, body: { name: string; price: number }) {
+    return this.send<unknown>('PUT', 'manufacturer', `/api/models/${modelId}/variants/${id}`, body);
+  }
+
+  deleteVariant(modelId: number, id: number) {
+    return this.send<unknown>('DELETE', 'manufacturer', `/api/models/${modelId}/variants/${id}`);
   }
 
   getVehicles(query: PageQuery & { variantId?: number | null; status?: VehicleStatus | null; searchText?: string | null }) {
@@ -147,11 +185,16 @@ export class ApiService {
     return this.send<unknown>('POST', 'agency', '/api/agencies', body);
   }
 
+  updateAgency(body: { name: string; address?: string | null }) {
+    return this.send<unknown>('PUT', 'agency', '/api/agencies/me', body);
+  }
+
   importVehicles(body: ImportVehiclesRequest) {
     return this.send<ImportResultDto>('POST', 'agency', '/api/imports', body);
   }
 
-  getInventory(query: PageQuery & { status?: ImportedVehicleStatus | null; searchText?: string | null }) {
+  /** At most 100 `ids`. */
+  getInventory(query: PageQuery & { status?: ImportedVehicleStatus | null; searchText?: string | null; ids?: number[] }) {
     return this.send<PagedResult<InventoryItemDto>>('GET', 'agency', '/api/inventory', undefined, query);
   }
 
@@ -159,12 +202,21 @@ export class ApiService {
     return this.send<unknown>('POST', 'agency', `/api/inventory/${id}/sell`, body);
   }
 
-  getCustomers(query: PageQuery & { searchText?: string | null }) {
+  /** At most 100 `ids`. */
+  getCustomers(query: PageQuery & { searchText?: string | null; ids?: number[] }) {
     return this.send<PagedResult<CustomerDto>>('GET', 'agency', '/api/customers', undefined, query);
   }
 
   createCustomer(body: { fullName: string; email?: string | null; phoneNumber?: string | null }) {
     return this.send<number>('POST', 'agency', '/api/customers', body);
+  }
+
+  updateCustomer(id: number, body: { fullName: string; email?: string | null; phoneNumber?: string | null }) {
+    return this.send<unknown>('PUT', 'agency', `/api/customers/${id}`, body);
+  }
+
+  deleteCustomer(id: number) {
+    return this.send<unknown>('DELETE', 'agency', `/api/customers/${id}`);
   }
 
   getTransactions(query: PageQuery & { type?: TransactionType | null }) {
@@ -228,11 +280,10 @@ export class ApiService {
     return this.send<OrderDto>('POST', 'sales', '/api/orders', body);
   }
 
-  /** The 20 latest orders. */
-  async getOrders() {
-    // @ADR-platform-ui-003
-    const page = await this.send<PagedResult<OrderDto>>('GET', 'sales', '/api/orders', undefined, { pageSize: 20 });
-    return page.items;
+  // @ADR-platform-ui-003
+  /** Newest first. */
+  getOrders(query: PageQuery & { status?: OrderStatus | null }) {
+    return this.send<PagedResult<OrderDto>>('GET', 'sales', '/api/orders', undefined, query);
   }
 
   getPayments() {
@@ -248,6 +299,7 @@ export class ApiService {
         this.http.request<ApiResponse<T>>(method, this.config.url(service, path), {
           body: body === undefined ? null : body,
           params: toParams(query),
+          headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
           context,
         }),
       );
@@ -256,7 +308,9 @@ export class ApiService {
       }
       return assumeUtc(response?.data) as T;
     } catch (error) {
-      throw ApiError.from(error);
+      // @BR-platform-ui-020
+      if (this.token && error instanceof HttpErrorResponse && error.status === 401) this.session.refuse(this.token);
+      throw ApiError.from(error, service);
     }
   }
 
@@ -269,6 +323,27 @@ export class ApiService {
       throw error;
     }
   }
+}
+
+@Injectable({ providedIn: 'root' })
+export class ApiFactory {
+  private readonly http = inject(HttpClient);
+  private readonly config = inject(ConfigService);
+  private readonly session = inject(SessionService);
+
+  /** Without a token it can only register and log in. */
+  for(token: string | null): ApiService {
+    return new ApiService(this.http, this.config, this.session, token);
+  }
+}
+
+// @ADR-platform-ui-001
+/** An ApiService for the account the area uses at the moment it is created. */
+export function provideApi(area: Area): Provider {
+  return {
+    provide: ApiService,
+    useFactory: () => inject(ApiFactory).for(inject(SessionService).selected(area)?.token ?? null),
+  };
 }
 
 // Dates read back from SQL Server come out of the APIs without an offset ("2026-11-27T09:25:25.123"),
@@ -287,7 +362,9 @@ function assumeUtc(value: unknown): unknown {
 function toParams(query?: Params): HttpParams {
   let params = new HttpParams();
   for (const [key, value] of Object.entries(query ?? {})) {
-    if (value !== null && value !== undefined && value !== '') {
+    if (Array.isArray(value)) {
+      for (const item of value) params = params.append(key, item);
+    } else if (value !== null && value !== undefined && value !== '') {
       params = params.set(key, String(value));
     }
   }

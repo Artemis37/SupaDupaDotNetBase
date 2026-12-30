@@ -1,23 +1,22 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { BuyRequestDto, ManufacturerDto, PagedResult, VehicleDto, VehicleModelDto, VehicleStatus, VehicleType } from '../../core/models';
-import { SessionService } from '../../core/session.service';
 import { Action } from '../../shared/action';
+import { injectCompanyName } from '../../shared/area';
 import { PagerComponent } from '../../shared/pager';
-import { RoleGuardComponent } from '../../shared/role-guard';
 import { StatusComponent } from '../../shared/status';
 import { randomVin } from '../../shared/vin';
 
 @Component({
   selector: 'app-manufacturer-page',
-  imports: [FormsModule, DatePipe, CurrencyPipe, StatusComponent, PagerComponent, RoleGuardComponent],
+  imports: [FormsModule, DatePipe, CurrencyPipe, StatusComponent, PagerComponent],
   templateUrl: './manufacturer.html',
 })
 export class ManufacturerPage {
   private readonly api = inject(ApiService);
-  private readonly session = inject(SessionService);
+  private readonly company = injectCompanyName();
 
   protected readonly vehicleTypes: VehicleType[] = ['Car', 'Motorcycle'];
   protected readonly vehicleStatuses: VehicleStatus[] = ['Available', 'Sold'];
@@ -52,13 +51,7 @@ export class ManufacturerPage {
   protected readonly expandedRequest = signal<number | null>(null);
 
   constructor() {
-    // Reload whenever a different manufacturer account becomes active.
-    effect(() => {
-      const active = this.session.active();
-      if (active?.role === 'Manufacturer') {
-        untracked(() => this.reloadAll());
-      }
-    });
+    this.reloadAll();
   }
 
   reloadAll(): void {
@@ -72,6 +65,7 @@ export class ManufacturerPage {
     this.profile.set(undefined);
     const result = await this.profileAction.run(() => this.api.getMyManufacturer());
     this.profile.set(result ?? null);
+    this.company.set(result?.name ?? null);
   }
 
   async createProfile(): Promise<void> {

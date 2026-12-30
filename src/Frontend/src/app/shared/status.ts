@@ -9,12 +9,12 @@ import { Action } from './action';
   template: `
     @if (action().error(); as error) {
       <div class="alert alert-error" role="alert">
-        <strong>{{ error.status ? error.status + ' ' : '' }}{{ error.errorCode ?? 'Error' }}</strong>: {{ error.message }}
+        {{ error.message }}
         @if (error.validationErrors) {
           <ul>
             @for (entry of error.validationErrors | keyvalue; track entry.key) {
               @for (message of entry.value; track $index) {
-                <li><code>{{ entry.key }}</code> {{ message }}</li>
+                <li>{{ message }}</li>
               }
             }
           </ul>

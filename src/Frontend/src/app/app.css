@@ -3,57 +3,53 @@
   top: 0;
   z-index: 10;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 24px;
-  padding: 10px 16px;
+  gap: 0 28px;
+  min-height: var(--topbar-height);
+  padding: 0 24px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
 
 .brand {
+  font-size: 16px;
   font-weight: 700;
   color: var(--text);
   text-decoration: none;
 }
 
-.brand span {
-  font-weight: 400;
-  color: var(--muted);
-}
-
 nav {
   display: flex;
+  align-self: stretch;
   gap: 4px;
 }
 
 nav a {
-  padding: 6px 12px;
-  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
+  border-top: 2px solid transparent;
   color: var(--muted);
+  font-weight: 500;
   text-decoration: none;
 }
 
 nav a:hover {
-  background: var(--hover);
   color: var(--text);
 }
 
 nav a.active {
-  background: var(--accent-soft);
   color: var(--accent);
-  font-weight: 600;
+  border-bottom-color: var(--accent);
 }
 
-.who {
+.log-toggle {
   margin-left: auto;
-  display: flex;
-  gap: 8px;
-  align-items: center;
 }
 
-.who select {
-  max-width: 260px;
+.log-toggle[aria-pressed='true'] {
+  background: var(--hover);
 }
 
 .layout {
@@ -62,22 +58,22 @@ nav a.active {
 }
 
 .layout.with-log {
-  grid-template-columns: minmax(0, 1fr) 400px;
+  grid-template-columns: minmax(0, 1fr) 380px;
 }
 
 main {
-  padding: 16px;
   min-width: 0;
+  outline: none;
 }
 
 .log-panel {
   position: sticky;
-  top: 53px;
-  height: calc(100vh - 53px);
+  top: calc(var(--topbar-height) + 1px);
+  height: calc(100vh - var(--topbar-height) - 1px);
   overflow-y: auto;
   border-left: 1px solid var(--border);
   background: var(--surface);
-  padding: 12px;
+  padding: 16px;
 }
 
 @media (max-width: 1000px) {
@@ -92,8 +88,19 @@ main {
     border-left: 0;
     border-top: 1px solid var(--border);
   }
+}
 
-  .who {
-    margin-left: 0;
+@media (max-width: 600px) {
+  .topbar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 8px 16px 0;
+  }
+
+  nav {
+    order: 3;
+    width: 100%;
+    margin: 0 -12px;
+    height: 40px;
   }
 }
