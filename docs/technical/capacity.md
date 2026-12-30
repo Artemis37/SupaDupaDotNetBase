@@ -35,9 +35,18 @@ Load the system, find the row that matches, change **one** thing, then measure a
 | API container memory close to its limit | API memory limit | Disk |
 | Latency high but nothing above is busy | Nothing yet: look for locks, the connection pool, or a slow Manufacturer call | All hardware |
 
-How to look: the Kibana dashboard **Hardware use** shows CPU, memory, disk and response time per service for any period (see
-[src/Observability](../../src/Observability/README.md)). It doesn't show what a database waits for. Query Store in SSMS does, per
-query, and these do for the whole server:
+How to look: start the [monitoring](../../src/Observability/README.md), run a load test from the Lab page, open the dashboard
+[Hardware use](http://localhost:15601/app/dashboards#/view/hardware-use) and set the start and end time of the load test.
+
+- **Memory of a database server is always high.** SQL Server keeps all it can get. Too little shows as many disk reads.
+- **Memory of an API near 100%:** Docker moves part of it to disk, which makes the API slow. The chart doesn't count that part.
+- **Request steps kept or Log lines kept below 99%:** the monitoring is behind or lost some. CPU, memory and disk are still right.
+- **Give Docker enough memory:** the monitoring takes up to 2.5 GB and the services up to 7 GB in load-test mode. With less, Docker
+  moves memory to disk and every result gets worse.
+- **Repeat a test before you compare.** The same test reached 135 and 166 requests per second with monitoring, 122 and 172 without
+  (2026-12-28, target 1,000). So no cost of the monitoring is visible, and one run proves nothing.
+
+The dashboard doesn't show what a database waits for. Query Store in SSMS does, per query, and these do for the whole server:
 
 ```sql
 -- Totals since SQL Server started: run before and after a load test and compare.
