@@ -38,7 +38,7 @@ status: ready
 
 **Owns:** `@BR-platform-ui-001`, `@BR-platform-ui-003`, `@BR-platform-ui-004`, `@BR-platform-ui-005`, `@BR-platform-ui-006`, `@BR-platform-ui-010` | `@ADR-platform-ui-005`
 
-- [ ] **Step 1:** Write failing integration tests, one per behaviour:
+- [x] **Step 1:** Write failing integration tests, one per behaviour:
   - rename and retype a model → `GET api/models` shows both changes; "atlas" → "Atlas" on the same model → 200; another own model's name in other letter case → 400, message contains `already exists`; the name of a deleted model can be created again
   - delete a model with 2 variants → 400 `Model has 2 variants and can't be deleted` (1 → `1 variant`); after deleting its variants → 200 and gone from the list
   - variant price 25,000 → 27,000: a buy request before keeps 25,000, one after costs 27,000; price 0 → 400
@@ -47,8 +47,8 @@ status: ready
   - another manufacturer updates or deletes the model and the variant → 400 and nothing changed
   - profile: changed name and country are returned by `GET me`; before a profile exists → 400 `Manufacturer profile not found. Create it first`; name of 1 character → 400
   - a vehicle bought by an agency can't be changed or deleted (exists already: annotate that test, or add it when missing)
-- [ ] **Step 2:** `dotnet test tests/IntegrationTests --filter FullyQualifiedName~ManufacturerTests` → the new tests fail with 404/405
-- [ ] **Step 3:** Implement. Same validation attributes and messages as the create commands. Handlers follow `UpdateVehicleCommand` (not found, then ownership `Unauthorized to change this model`, then rules, then save). Delete with `DeleteAsync`: `AuditableDbContext` turns it into a soft delete. The refusal is the shape below; the check is a plain read before the save (ADR 005):
+- [x] **Step 2:** `dotnet test tests/IntegrationTests --filter FullyQualifiedName~ManufacturerTests` → the new tests fail with 404/405
+- [x] **Step 3:** Implement. Same validation attributes and messages as the create commands. Handlers follow `UpdateVehicleCommand` (not found, then ownership `Unauthorized to change this model`, then rules, then save). Delete with `DeleteAsync`: `AuditableDbContext` turns it into a soft delete. The refusal is the shape below; the check is a plain read before the save (ADR 005):
 
 ```csharp
 var variants = await _modelRepository.CountVariantsAsync(model.Id);
@@ -58,8 +58,8 @@ if (variants > 0)
 }
 ```
 
-- [ ] **Step 4:** The same command passes, and `dotnet test tests/Manufacturer.Application.Tests` stays green
-- [ ] **Step 5:** Commit `feat(manufacturer): edit and delete models, variants and the profile`
+- [x] **Step 4:** The same command passes, and `dotnet test tests/Manufacturer.Application.Tests` stays green
+- [x] **Step 5:** Commit `feat(manufacturer): edit and delete models, variants and the profile`
 
 ### Task 2: Agency customers and paged orders
 
