@@ -1,0 +1,70 @@
+<header class="page-head"><h1>Inventory</h1></header>
+
+<div class="toolbar">
+  <app-search label="VIN, model or variant" (search)="vehicles.setFilter({ searchText: $event })" />
+  <label>Status
+    <select [ngModel]="vehicles.filter().status" (ngModelChange)="vehicles.setFilter({ status: $event })">
+      <option [ngValue]="null">All</option>
+      <option ngValue="InStock">In stock</option>
+      <option ngValue="Reserved">Reserved</option>
+      <option ngValue="Sold">Sold</option>
+    </select>
+  </label>
+</div>
+
+<section class="table-card">
+  <app-list [list]="vehicles" empty="No vehicles yet. Buy some from a manufacturer, then sell them here."
+    noMatch="No vehicle matches these filters.">
+    <button emptyAction type="button" routerLink="../buy-vehicles">Buy vehicles</button>
+    <table>
+      <thead>
+        <tr>
+          <th>VIN</th><th>Vehicle</th><th>Manufacturer</th><th class="num">Bought for</th><th class="num">Sold for</th><th>Status</th>
+          <th><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (v of vehicles.page()?.items; track v.id) {
+          <tr>
+            <td class="mono">{{ v.vin }}</td>
+            <td>{{ v.modelName }} <span class="muted">{{ v.variantName }}, {{ v.color }}</span></td>
+            <td>{{ v.manufacturerName }}</td>
+            <td class="num">{{ v.purchasePrice | currency }}</td>
+            <td class="num">{{ v.salePrice | currency }}</td>
+            <td>
+              <span class="badge" [attr.data-status]="v.status">{{ v.status === 'InStock' ? 'In stock' : v.status }}</span>
+              @if (v.status === 'Reserved') { <span class="muted small">held by an order</span> }
+            </td>
+            <td class="actions">
+              <!-- @BR-platform-ui-014 -->
+              @if (v.status === 'InStock') {
+                <button type="button" class="btn-quiet" [attr.aria-label]="'Sell ' + v.vin" (click)="startSale(v)">Sell</button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </app-list>
+</section>
+
+@if (selling(); as form) {
+  <app-dialog title="Sell vehicle" submitLabel="Sell" busyLabel="Selling…" [action]="sale" (submitted)="sell(form)" (closed)="selling.set(null)">
+    <p>{{ form.vehicle.modelName }} {{ form.vehicle.variantName }}, {{ form.vehicle.color }} <code>{{ form.vehicle.vin }}</code></p>
+    <app-picker label="Customer" empty="No customers yet. Add one under Customers." [required]="true" [search]="findCustomers" [(selected)]="form.customer" />
+    <label>Price in US dollars
+      <input type="number" inputmode="decimal" min="0.01" max="1000000000" step="0.01" [(ngModel)]="form.price" required />
+      <small class="hint">You bought it for {{ form.vehicle.purchasePrice | currency }}. The customer is charged this price.</small>
+    </label>
+  </app-dialog>
+}
+
+@if (notSold(); as n) {
+  <app-dialog title="Vehicle not sold" (closed)="notSold.set(null)">
+    <div class="alert alert-error" role="alert">{{ n.reason }}</div>
+    <p>
+      {{ n.vehicle.modelName }} {{ n.vehicle.variantName }} <code>{{ n.vehicle.vin }}</code>
+      {{ n.vehicle.status === 'Reserved' ? "is reserved now and can't be sold." : 'was already sold.' }}
+    </p>
+  </app-dialog>
+}

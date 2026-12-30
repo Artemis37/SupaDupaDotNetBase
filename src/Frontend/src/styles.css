@@ -833,9 +833,9 @@ app-status {
   color: var(--text);
 }
 
-.badge[data-status='Import'] {
-  background: var(--accent-soft);
-  color: var(--accent);
+/* A few words about the status. */
+.badge + .small {
+  margin-left: 6px;
 }
 
 .badge[data-status='Available'],

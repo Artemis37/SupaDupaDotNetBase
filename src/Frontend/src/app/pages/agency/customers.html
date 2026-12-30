@@ -1,0 +1,53 @@
+<header class="page-head">
+  <h1>Customers</h1>
+  <button type="button" (click)="add()">Add customer</button>
+</header>
+
+<div class="toolbar">
+  <app-search label="Name, email or phone" (search)="customers.setFilter({ searchText: $event })" />
+</div>
+
+<section class="table-card">
+  <app-list [list]="customers" empty="No customers yet. You need one to sell a vehicle." noMatch="No customer has this name, email or phone number.">
+    <button emptyAction type="button" (click)="add()">Add customer</button>
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Email</th><th>Phone</th><th>Added on</th><th><span class="sr-only">Actions</span></th></tr>
+      </thead>
+      <tbody>
+        @for (c of customers.page()?.items; track c.id) {
+          <tr>
+            <td>{{ c.fullName }}</td>
+            <td>{{ c.email }}</td>
+            <td>{{ c.phoneNumber }}</td>
+            <td>{{ c.createdAt | date: 'mediumDate' }}</td>
+            <td class="actions">
+              <button type="button" class="btn-quiet" [attr.aria-label]="'Edit ' + c.fullName" (click)="edit(c)">Edit</button>
+              <button type="button" class="btn-quiet btn-danger" [attr.aria-label]="'Delete ' + c.fullName" (click)="toDelete.set(c)">Delete</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </app-list>
+</section>
+
+@if (editing(); as form) {
+  <app-dialog [title]="form.id === null ? 'Add customer' : 'Edit customer'" [submitLabel]="form.id === null ? 'Add customer' : 'Save'"
+    [action]="saving" (submitted)="save(form)" (closed)="editing.set(null)">
+    <label>Full name
+      <input [(ngModel)]="form.fullName" required maxlength="200" pattern="\s*\S.*\S\s*" title="At least 2 characters" autocomplete="off" />
+    </label>
+    <label>Email (optional) <input type="email" [(ngModel)]="form.email" maxlength="254" autocomplete="off" /></label>
+    <label>Phone (optional)
+      <input type="tel" [(ngModel)]="form.phoneNumber" maxlength="30" pattern="\s*\+?[\s.\(\)\-]*[0-9][0-9\s.\(\)\-]*"
+        title="Digits, spaces, dots, hyphens and brackets, with an optional + at the start" autocomplete="off" />
+    </label>
+  </app-dialog>
+}
+
+@if (toDelete(); as c) {
+  <app-confirm title="Delete customer" [action]="deleting" (confirmed)="remove(c)" (closed)="toDelete.set(null)">
+    <p>Delete the customer <strong>{{ c.fullName }}</strong>? This can't be undone.</p>
+  </app-confirm>
+}

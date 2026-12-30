@@ -1,0 +1,56 @@
+<header class="page-head"><h1>Buy vehicles</h1></header>
+
+<div class="toolbar">
+  <app-search label="Manufacturer, model or variant" (search)="catalog.setFilter({ searchText: $event })" />
+  <label>Type
+    <select [ngModel]="catalog.filter().type" (ngModelChange)="catalog.setFilter({ type: $event })">
+      <option [ngValue]="null">All</option>
+      <option ngValue="Car">Car</option>
+      <option ngValue="Motorcycle">Motorcycle</option>
+    </select>
+  </label>
+</div>
+
+<section class="table-card">
+  <app-list [list]="catalog" empty="No manufacturer has vehicles available right now." noMatch="No available vehicle matches these filters.">
+    <table>
+      <thead>
+        <tr>
+          <th>Manufacturer</th><th>Model and variant</th><th>Type</th><th class="num">Price</th><th class="num">Available</th>
+          <th><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (c of catalog.page()?.items; track c.variantId) {
+          <tr>
+            <td>{{ c.manufacturerName }}</td>
+            <td>{{ c.modelName }} <span class="muted">{{ c.variantName }}</span></td>
+            <td>{{ c.type }}</td>
+            <td class="num">{{ c.price | currency }}</td>
+            <td class="num">{{ c.availableCount | number }}</td>
+            <td class="actions">
+              <button type="button" class="btn-quiet" [attr.aria-label]="'Buy ' + c.modelName + ' ' + c.variantName" (click)="start(c)">Buy</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </app-list>
+</section>
+
+@if (buying(); as form) {
+  <app-dialog title="Buy vehicles" submitLabel="Buy" busyLabel="Buying…" [action]="purchase" (submitted)="buy(form)" (closed)="buying.set(null)">
+    <p>{{ form.item.modelName }} {{ form.item.variantName }} from {{ form.item.manufacturerName }}, {{ form.item.price | currency }} each</p>
+    <label>Quantity
+      <input type="number" inputmode="numeric" min="1" [max]="most(form.item)" [(ngModel)]="form.quantity" required />
+      <small class="hint">
+        {{ form.item.availableCount | number }} available.
+        @if (form.item.availableCount > most(form.item)) { At most {{ most(form.item) }} at a time. }
+      </small>
+    </label>
+    <dl class="facts">
+      <dt>Total</dt>
+      <dd aria-live="polite"><strong>{{ (form.quantity ?? 0) * form.item.price | currency }}</strong></dd>
+    </dl>
+  </app-dialog>
+}

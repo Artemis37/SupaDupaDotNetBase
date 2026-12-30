@@ -1,0 +1,35 @@
+<header class="page-head"><h1>Transactions</h1></header>
+
+<div class="toolbar">
+  <label>Type
+    <select [ngModel]="transactions.filter().type" (ngModelChange)="transactions.setFilter({ type: $event })">
+      <option [ngValue]="null">All</option>
+      <option ngValue="Import">Import</option>
+      <option ngValue="Sale">Sale</option>
+    </select>
+  </label>
+</div>
+
+<section class="table-card">
+  <app-list [list]="transactions" empty="No transactions yet. There is one for each vehicle you buy or sell." noMatch="No transaction has this type.">
+    <button emptyAction type="button" routerLink="../buy-vehicles">Buy vehicles</button>
+    <table>
+      <thead>
+        <tr><th>Date</th><th>Type</th><th>VIN</th><th>Details</th><th class="num">Amount</th></tr>
+      </thead>
+      <tbody>
+        @for (t of transactions.page()?.items; track t.id) {
+          <tr>
+            <td>{{ t.occurredAt | date: 'MMM d, y, h:mm a' }}</td>
+            <td><span class="badge" [attr.data-status]="t.type">{{ t.type }}</span></td>
+            <td class="mono">{{ t.vin }}</td>
+            <td>
+              @if (t.type === 'Import') { Import {{ t.buyRequestId }} } @else { {{ t.customerName ?? 'Customer #' + t.customerId }} }
+            </td>
+            <td class="num">{{ t.amount | currency }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </app-list>
+</section>

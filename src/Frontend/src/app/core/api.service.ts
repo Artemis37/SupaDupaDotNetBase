@@ -198,10 +198,6 @@ export class ApiService {
     return this.send<PagedResult<InventoryItemDto>>('GET', 'agency', '/api/inventory', undefined, query);
   }
 
-  sellVehicle(id: number, body: { customerId: number; salePrice: number }) {
-    return this.send<unknown>('POST', 'agency', `/api/inventory/${id}/sell`, body);
-  }
-
   /** At most 100 `ids`. */
   getCustomers(query: PageQuery & { searchText?: string | null; ids?: number[] }) {
     return this.send<PagedResult<CustomerDto>>('GET', 'agency', '/api/customers', undefined, query);
