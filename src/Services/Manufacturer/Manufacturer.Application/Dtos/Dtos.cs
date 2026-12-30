@@ -113,7 +113,9 @@ namespace Manufacturer.Application.Dtos
         [StringLength(100, MinimumLength = 1)]
         public string Name { get; set; } = string.Empty;
 
-        public VehicleType Type { get; set; }
+        /// <summary>Required, so that leaving it out can't turn a car into the default type.</summary>
+        [Required(ErrorMessage = "Type is required")]
+        public VehicleType? Type { get; set; }
     }
 
     public class UpdateVehicleVariantRequest

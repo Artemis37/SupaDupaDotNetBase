@@ -42,7 +42,7 @@ public class VehicleModelsController : ApiControllerBase
         {
             Id = modelId,
             Name = request.Name,
-            Type = request.Type
+            Type = request.Type!.Value
         });
 
         return FromResult(result, "Model updated successfully");

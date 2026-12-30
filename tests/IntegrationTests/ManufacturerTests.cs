@@ -244,6 +244,20 @@ public class ManufacturerTests
         Assert.That(model.Type, Is.EqualTo(VehicleType.Motorcycle));
     }
 
+    [Test]
+    public async Task A_model_change_without_a_type_is_refused()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync();
+        var stock = await _platform.AddStockAsync(manufacturer, vehicleCount: 0);
+        var client = _platform.Manufacturer(manufacturer.Token);
+
+        var update = await client.PutAsync<object>($"api/models/{stock.ModelId}", new { name = "No type" });
+
+        Assert.That(update.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        var models = await client.GetAsync<List<VehicleModelDto>>("api/models");
+        Assert.That(models.Data.Single().Type, Is.EqualTo(VehicleType.Car));
+    }
+
     // @BR-platform-ui-005
     [Test]
     public async Task A_model_name_is_unique_within_the_manufacturer_ignoring_case()
