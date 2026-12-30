@@ -123,7 +123,7 @@ Pass options with `-e NAME=value`, e.g. `k6 run -e PEAK_VUS=400 -e STAGE=3m test
 
 ## What the test does
 
-**Setup** runs once per test. It registers fresh accounts: one manufacturer, with a profile, 3 models and 3 variants, plus `AGENCIES` agencies with profiles. It then logs each one in and shares the tokens with every virtual user. If setup gets a `429`, the APIs were started without the load-test override.
+**Setup** runs once per test. It registers fresh accounts: 5 manufacturers named after real brands (Audi, BMW, Mercedes-Benz, Toyota, Ford), each with a profile and 3 real models with one variant each, plus `AGENCIES` agencies with profiles. The cars are listed in `BRANDS` in [`stress.js`](stress.js). It then logs each one in and shares the tokens with every virtual user. If setup gets a `429`, the APIs were started without the load-test override.
 
 **Load profile** (ramping virtual users, each stage `STAGE` long):
 
@@ -137,7 +137,7 @@ ramp to 25% → ramp to 50% → hold 50% → ramp to 100% → hold 100% → ramp
 |---|---|
 | reads (80%) | One random GET: agency inventory, transactions, customers or profile; Manufacturer catalog, vehicles, models (with stock counts) or buy requests |
 | writes × 40% | Create a customer |
-| writes × 30% | Manufacturer adds a vehicle, then the agency imports it (Agency calls Manufacturer over HTTP) |
+| writes × 30% | A random manufacturer adds a vehicle, then the agency imports it (Agency calls Manufacturer over HTTP) |
 | writes × 30% | The same, then the agency creates a customer and sells the vehicle |
 
 Every run adds data to the databases: `k6-` accounts plus the vehicles, imports, customers and sales they create.

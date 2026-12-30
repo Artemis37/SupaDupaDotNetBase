@@ -27,7 +27,7 @@
 //   MAX_VUS       requests in flight in constant-rate mode          (default 2 x RATE, between 100 and 1000)
 //   IDENTITY_URL / MANUFACTURER_URL / AGENCY_URL                   (default http://localhost:5101 / 5102 / 5103)
 //
-// Setup registers fresh accounts on every run (one manufacturer with 3 variants, AGENCIES agencies), and the
+// Setup registers fresh accounts on every run (one manufacturer per brand in BRANDS, AGENCIES agencies), and the
 // write flows add vehicles, imports, customers and sales to the databases. It needs rate limiting disabled:
 // otherwise register/login allow only 5 attempts per 15 minutes per IP.
 //
@@ -66,7 +66,45 @@ const ITERATIONS_PER_MINUTE = Math.max(1, Math.round((RATE * 60) / REQUESTS_PER_
 const MAX_VUS = parseInt(__ENV.MAX_VUS || String(Math.min(1000, Math.max(100, Math.ceil(RATE * 2)))), 10);
 
 const PASSWORD = 'Str0ng!Passw0rd';
-const VARIANT_COUNT = 3;
+// Real cars to seed. Each brand becomes one manufacturer account, since an account has only one manufacturer
+// profile. Prices are rough, in USD.
+const BRANDS = [
+  {
+    name: 'Audi', country: 'DE', models: [
+      { name: 'A4', variant: '40 TFSI', price: 42000 },
+      { name: 'Q5', variant: '45 TFSI quattro', price: 48000 },
+      { name: 'e-tron GT', variant: 'quattro', price: 106000 },
+    ],
+  },
+  {
+    name: 'BMW', country: 'DE', models: [
+      { name: '3 Series', variant: '330i', price: 45000 },
+      { name: 'X5', variant: 'xDrive40i', price: 66000 },
+      { name: 'i4', variant: 'eDrive40', price: 58000 },
+    ],
+  },
+  {
+    name: 'Mercedes-Benz', country: 'DE', models: [
+      { name: 'C-Class', variant: 'C 300', price: 47000 },
+      { name: 'GLC', variant: 'GLC 300 4MATIC', price: 50000 },
+      { name: 'EQE', variant: 'EQE 350+', price: 75000 },
+    ],
+  },
+  {
+    name: 'Toyota', country: 'JP', models: [
+      { name: 'Corolla', variant: 'LE', price: 22000 },
+      { name: 'Camry', variant: 'SE', price: 30000 },
+      { name: 'RAV4', variant: 'XLE', price: 31000 },
+    ],
+  },
+  {
+    name: 'Ford', country: 'US', models: [
+      { name: 'Mustang', variant: 'GT', price: 43000 },
+      { name: 'F-150', variant: 'XLT', price: 45000 },
+      { name: 'Explorer', variant: 'Limited', price: 50000 },
+    ],
+  },
+];
 const COLORS = ['Red', 'Blue', 'Black', 'White', 'Silver'];
 // VIN characters accepted by the Manufacturer API: digits and capitals except I, O, Q.
 const VIN_ALPHABET = 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789';
@@ -124,18 +162,7 @@ export const options = {
 export function setup() {
   const runId = Date.now().toString(36);
 
-  const manufacturerToken = createAccount('Manufacturer', `${runId}-0`);
-  setupPost(`${MANUFACTURER}/api/manufacturers`, { name: `K6 Motors ${runId}`, country: 'JP' }, manufacturerToken, 'Create manufacturer profile');
-
-  const variantIds = [];
-  for (let i = 0; i < VARIANT_COUNT; i++) {
-    const modelId = setupPost(`${MANUFACTURER}/api/models`, { name: `K6 Model ${runId}-${i}`, type: 'Car' }, manufacturerToken, 'Create model');
-    variantIds.push(setupPost(
-      `${MANUFACTURER}/api/models/${modelId}/variants`,
-      { name: `K6 Variant ${runId}-${i}`, price: 20000 + i * 5000 },
-      manufacturerToken,
-      'Create variant'));
-  }
+  const manufacturers = BRANDS.map((brand, i) => createManufacturer(brand, `${runId}-${i}`));
 
   const agencyTokens = [];
   for (let i = 0; i < AGENCY_COUNT; i++) {
@@ -144,7 +171,24 @@ export function setup() {
     agencyTokens.push(token);
   }
 
-  return { manufacturerToken, variantIds, agencyTokens };
+  return { manufacturers, agencyTokens };
+}
+
+/** Registers one brand with its models. Returns its token and variant ids: only that account can add vehicles of those variants. */
+function createManufacturer(brand, suffix) {
+  const token = createAccount('Manufacturer', suffix);
+  setupPost(`${MANUFACTURER}/api/manufacturers`, { name: brand.name, country: brand.country }, token, `Create manufacturer ${brand.name}`);
+
+  const variantIds = brand.models.map((model) => {
+    const modelId = setupPost(`${MANUFACTURER}/api/models`, { name: model.name, type: 'Car' }, token, `Create model ${model.name}`);
+    return setupPost(
+      `${MANUFACTURER}/api/models/${modelId}/variants`,
+      { name: model.variant, price: model.price },
+      token,
+      `Create variant ${model.variant}`);
+  });
+
+  return { token, variantIds };
 }
 
 function createAccount(role, suffix) {
@@ -173,9 +217,9 @@ const READS = [
   (d, agencyToken) => get(`${AGENCY}/api/customers?pageSize=20`, agencyToken, 'customers'),
   (d, agencyToken) => get(`${AGENCY}/api/agencies/me`, agencyToken, 'agency-me'),
   (d, agencyToken) => get(`${MANUFACTURER}/api/catalog?pageSize=20`, agencyToken, 'catalog'),
-  (d) => get(`${MANUFACTURER}/api/vehicles?status=Available&pageSize=20`, d.manufacturerToken, 'vehicles'),
-  (d) => get(`${MANUFACTURER}/api/models`, d.manufacturerToken, 'models'),
-  (d) => get(`${MANUFACTURER}/api/buy-requests?pageSize=20`, d.manufacturerToken, 'buy-requests'),
+  (d) => get(`${MANUFACTURER}/api/vehicles?status=Available&pageSize=20`, pick(d.manufacturers).token, 'vehicles'),
+  (d) => get(`${MANUFACTURER}/api/models`, pick(d.manufacturers).token, 'models'),
+  (d) => get(`${MANUFACTURER}/api/buy-requests?pageSize=20`, pick(d.manufacturers).token, 'buy-requests'),
 ];
 
 export default function (data) {
@@ -207,12 +251,13 @@ function write(data, agencyToken) {
   }
 }
 
-/** The manufacturer adds one vehicle and the agency imports exactly that vehicle. Returns the agency's imported vehicle id. */
+/** A random manufacturer adds one vehicle and the agency imports exactly that vehicle. Returns the agency's imported vehicle id. */
 function restockAndImport(data, agencyToken) {
+  const manufacturer = pick(data.manufacturers);
   const vehicle = post(
     `${MANUFACTURER}/api/vehicles`,
-    data.manufacturerToken,
-    { variantId: pick(data.variantIds), vin: randomVin(), color: pick(COLORS) },
+    manufacturer.token,
+    { variantId: pick(manufacturer.variantIds), vin: randomVin(), color: pick(COLORS) },
     'create-vehicle');
   if (!isOk(vehicle)) {
     return null;
