@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, input, output, viewChild } from '@angular/core';
+import { afterNextRender, Component, computed, DestroyRef, ElementRef, inject, input, OnInit, output, viewChild } from '@angular/core';
 import { Action } from './action';
 import { returnFocus } from './focus';
 import { StatusComponent } from './status';
@@ -9,7 +9,8 @@ let nextId = 0;
 /**
  * A modal dialog. It is open for as long as it is in the template, so put it in an `@if` and end that on `closed`.
  * With a `submitLabel` its content is a form: `submitted` fires once the fields are valid.
- * While `action` is busy it can't be closed or submitted again. The error of `action` shows above the buttons.
+ * While `action` is busy it can't be closed or submitted again. The error of `action` shows above the buttons;
+ * one from the last time it was open is cleared.
  */
 @Component({
   selector: 'app-dialog',
@@ -38,7 +39,7 @@ let nextId = 0;
     </dialog>
   `,
 })
-export class DialogComponent {
+export class DialogComponent implements OnInit {
   readonly title = input.required<string>();
   readonly submitLabel = input<string>();
   readonly busyLabel = input('Saving…');
@@ -66,6 +67,10 @@ export class DialogComponent {
       // After the browser has taken the dialog out of the page.
       setTimeout(() => returnFocus(opener));
     });
+  }
+
+  ngOnInit(): void {
+    this.action()?.error.set(null);
   }
 
   close(): void {

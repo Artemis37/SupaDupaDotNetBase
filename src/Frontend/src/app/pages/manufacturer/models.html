@@ -1,0 +1,61 @@
+<header class="page-head">
+  <h1>Models</h1>
+  <button type="button" (click)="add()">Add model</button>
+</header>
+
+<div class="toolbar">
+  <app-search label="Model or variant" (search)="models.setFilter({ searchText: $event })" />
+</div>
+
+<section class="table-card">
+  <app-list [list]="models" empty="No models yet. Add a model, then its variants." noMatch="No model or variant has this name.">
+    <button emptyAction type="button" (click)="add()">Add model</button>
+    <table>
+      <thead>
+        <tr><th>Model</th><th>Type</th><th class="num">Variants</th><th class="num">Vehicles available</th><th><span class="sr-only">Actions</span></th></tr>
+      </thead>
+      <tbody>
+        @for (m of models.page()?.items; track m.id) {
+          <tr class="clickable" (click)="toggle(m.id)">
+            <td>
+              <button type="button" class="row-toggle" [attr.aria-expanded]="opened() === m.id">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>{{ m.name }}
+              </button>
+            </td>
+            <td>{{ m.type }}</td>
+            <td class="num">{{ m.variants.length | number }}</td>
+            <td class="num">{{ available(m) | number }}</td>
+            <td class="actions" (click)="$event.stopPropagation()">
+              <button type="button" class="btn-quiet" [attr.aria-label]="'Edit ' + m.name" (click)="edit(m)">Edit</button>
+              <button type="button" class="btn-quiet btn-danger" [attr.aria-label]="'Delete ' + m.name" (click)="toDelete.set(m)">Delete</button>
+            </td>
+          </tr>
+          @if (opened() === m.id) {
+            <tr class="detail-row">
+              <td colspan="5"><app-model-variants [model]="m" (changed)="reload()" /></td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </app-list>
+</section>
+
+@if (editing(); as form) {
+  <app-dialog [title]="form.id === null ? 'Add model' : 'Edit model'" [submitLabel]="form.id === null ? 'Add model' : 'Save'"
+    [action]="saving" (submitted)="save(form)" (closed)="editing.set(null)">
+    <label>Name <input [(ngModel)]="form.name" required maxlength="100" /></label>
+    <label>Type
+      <select [(ngModel)]="form.type">
+        <option ngValue="Car">Car</option>
+        <option ngValue="Motorcycle">Motorcycle</option>
+      </select>
+    </label>
+  </app-dialog>
+}
+
+@if (toDelete(); as m) {
+  <app-confirm title="Delete model" [action]="deleting" (confirmed)="remove(m)" (closed)="toDelete.set(null)">
+    <p>Delete the model <strong>{{ m.name }}</strong>? This can't be undone.</p>
+  </app-confirm>
+}

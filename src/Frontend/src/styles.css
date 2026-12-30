@@ -6,10 +6,11 @@
   .table-card           card around <app-list> with a table; the toolbar goes above it
   td.num, td.mono       numbers to the right; VINs and codes
   td.actions            the buttons of a row, .btn-quiet each
-  tr.clickable          a row that opens; tr.detail-row is what it opens
+  tr.clickable          a row that opens, with a .row-toggle button in its first cell for the keyboard;
+                        tr.detail-row is what it opens
   .badge[data-status]   colored by the status of the services
   .empty                nothing to show: a sentence and perhaps a button (<app-list> makes it)
-  .card, .facts         a box; label and value pairs in a <dl>
+  .card, .facts         a box (.narrow for one form in the middle of the page); label and value pairs in a <dl>
   .fields, .field-row   fields below each other; two next to each other. <app-dialog> lays out its fields itself
   .hint                 small text under a field
   .btn-secondary, .btn-quiet, .btn-danger, .btn-danger-solid, .btn-small, .btn-icon
@@ -368,17 +369,21 @@ app-account-menu {
   font-weight: 600;
 }
 
-.card.sign-in {
+.card.narrow {
   max-width: 400px;
   margin: 40px auto;
   padding: 24px;
 }
 
-.workspace-main .card.sign-in {
+.workspace-main .card.narrow {
   margin: 0;
 }
 
-.sign-in > p {
+.card.narrow > h1 {
+  margin-bottom: 8px;
+}
+
+.card.narrow > p {
   margin: 0 0 16px;
 }
 
@@ -555,14 +560,18 @@ input.mono {
   font-size: 14px;
 }
 
+dialog input.mono {
+  width: 100%;
+}
+
+/* Shows what is typed in capitals. The value has to be changed when it is sent. */
+input.upper {
+  text-transform: uppercase;
+}
+
 input.qty {
   width: 64px;
   padding: 3px 6px;
-}
-
-.input-with-button {
-  display: flex;
-  gap: 4px;
 }
 
 /* ---------- buttons ---------- */
@@ -856,6 +865,7 @@ app-status {
 
 /* ---------- tables ---------- */
 .table-wrap {
+  position: relative; /* keeps .sr-only texts from widening the page */
   overflow-x: auto;
 }
 
@@ -923,7 +933,7 @@ td.actions {
   text-align: right;
 }
 
-.table-card td.actions {
+.table-card :is(td.actions, td:has(> .row-toggle)) {
   padding-block: 4px;
 }
 
@@ -939,10 +949,44 @@ tr.clickable:hover {
   background: var(--hover);
 }
 
-tr.detail-row td,
-tr.editing td {
+/* A button only for the keyboard and screen readers: the whole row reacts to a click. */
+.row-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -4px;
+  padding: 2px 6px 2px 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text);
+}
+
+.row-toggle svg {
+  color: var(--muted);
+}
+
+.row-toggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+tr.detail-row td {
   background: var(--hover);
-  white-space: normal;
+}
+
+.table-card tr.detail-row > td {
+  padding: 4px 16px 16px 38px;
+}
+
+tr.detail-row table + * {
+  margin-top: 12px;
+}
+
+.table-card tr.detail-row table :is(th, td):first-child {
+  padding-left: 0;
+}
+
+tr.detail-row p {
+  margin: 8px 0;
 }
 
 tr.detail-row form {
@@ -1086,13 +1130,30 @@ ul.steps {
     width: 100%;
   }
 
-  .card.sign-in {
+  .card.narrow {
     margin: 16px auto;
     max-width: min(400px, calc(100% - 32px));
   }
 
-  .workspace-main .card.sign-in {
+  .workspace-main .card.narrow {
     max-width: 400px;
+  }
+
+  /* The buttons of a row stay in sight while its table scrolls sideways. */
+  .table-card td.actions:not(:empty) {
+    position: sticky;
+    right: 0;
+    background: var(--surface);
+    box-shadow: -6px 0 6px -6px rgb(0 0 0 / 30%);
+  }
+
+  .table-card tr:hover > td.actions:not(:empty),
+  .table-card tr.detail-row td.actions:not(:empty) {
+    background: var(--hover);
+  }
+
+  td.actions .btn-quiet {
+    padding-block: 7px;
   }
 
   /* Smaller text makes phones zoom in on the field. */

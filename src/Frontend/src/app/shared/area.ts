@@ -62,7 +62,7 @@ export interface AreaData {
         <app-area-content [content]="content()" />
       } @else {
         <!-- @BR-platform-ui-020 -->
-        <section class="card sign-in">
+        <section class="card narrow">
           <h2>{{ account() ? 'Log in again' : 'Log in' }}</h2>
           @if (account(); as a) {
             <p>The login of <strong>{{ a.username }}</strong> has expired. Log in again to continue.</p>

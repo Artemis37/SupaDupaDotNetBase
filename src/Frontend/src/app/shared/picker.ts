@@ -9,14 +9,17 @@ export interface PickerOption {
   hint?: string;
 }
 
+/** How many options are shown. A `search` that finds more returns at least one extra, so that the list can say so. */
+export const PICKER_SIZE = 50;
+
 let nextId = 0;
 
-/** Chooses one record out of many: type to search, arrow keys and Enter or a click to choose. */
+/** Chooses one record out of many: type to search, arrow keys and Enter or a click to choose. Browsers add a button to clear it. */
 @Component({
   selector: 'app-picker',
   template: `
     <label [attr.for]="id">{{ label() }}</label>
-    <input #field [id]="id" type="text" role="combobox" autocomplete="off" spellcheck="false" aria-autocomplete="list"
+    <input #field [id]="id" type="search" role="combobox" autocomplete="off" spellcheck="false" aria-autocomplete="list"
       [attr.aria-expanded]="open()" [attr.aria-controls]="id + '-list'"
       [attr.aria-activedescendant]="open() && options().length ? id + '-' + active() : null"
       [placeholder]="placeholder()" [required]="required()" [value]="text()"
@@ -31,6 +34,7 @@ let nextId = 0;
           </div>
         }
       </div>
+      @if (more()) { <div class="picker-message small">There are more. Type to find them.</div> }
     </div>
   `,
 })
@@ -38,6 +42,8 @@ export class PickerComponent {
   readonly label = input.required<string>();
   readonly placeholder = input('Type to search');
   readonly required = input(false);
+  /** Shown when there is nothing to choose from at all. */
+  readonly empty = input('No match.');
   /** Gets what the user typed, or an empty text when the list is opened. */
   readonly search = input.required<(text: string) => Promise<PickerOption[]>>();
   readonly selected = model<PickerOption | null>(null);
@@ -45,6 +51,7 @@ export class PickerComponent {
   protected readonly id = `picker-${++nextId}`;
   protected readonly open = signal(false);
   protected readonly options = signal<PickerOption[]>([]);
+  protected readonly more = signal(false);
   protected readonly active = signal(0);
   protected readonly message = signal<string | null>(null);
   /** null when the field shows the choice instead of something typed. */
@@ -103,6 +110,7 @@ export class PickerComponent {
   private searchFor(text: string, waitMs: number): void {
     const request = ++this.latest;
     this.options.set([]);
+    this.more.set(false);
     this.active.set(0);
     this.message.set('Searching…');
     this.showList();
@@ -112,12 +120,13 @@ export class PickerComponent {
       let message: string | null;
       try {
         options = await this.search()(text.trim());
-        message = options.length ? null : 'No match.';
+        message = options.length ? null : text.trim() ? 'No match.' : this.empty();
       } catch (error) {
         message = ApiError.from(error).message;
       }
       if (request !== this.latest) return;
-      this.options.set(options);
+      this.options.set(options.slice(0, PICKER_SIZE));
+      this.more.set(options.length > PICKER_SIZE);
       this.message.set(message);
     }, waitMs);
   }

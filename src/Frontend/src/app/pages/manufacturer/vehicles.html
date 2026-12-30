@@ -1,0 +1,70 @@
+<header class="page-head">
+  <h1>Vehicles</h1>
+  <button type="button" (click)="add()">Add vehicle</button>
+</header>
+
+<div class="toolbar">
+  <app-search label="VIN" (search)="vehicles.setFilter({ searchText: $event })" />
+  <app-picker label="Model and variant" placeholder="All" empty="No variants yet." [search]="findVariants"
+    (selectedChange)="vehicles.setFilter({ variantId: $event?.id ?? null })" />
+  <label>Status
+    <select [ngModel]="vehicles.filter().status" (ngModelChange)="vehicles.setFilter({ status: $event })">
+      <option [ngValue]="null">All</option>
+      <option ngValue="Available">Available</option>
+      <option ngValue="Sold">Sold</option>
+    </select>
+  </label>
+</div>
+
+<section class="table-card">
+  <app-list [list]="vehicles" empty="No vehicles yet. Each one needs a variant, which you add under Models."
+    noMatch="No vehicle matches these filters.">
+    <button emptyAction type="button" (click)="add()">Add vehicle</button>
+    <table>
+      <thead>
+        <tr><th>VIN</th><th>Model and variant</th><th>Color</th><th>Status</th><th>Sold on</th><th><span class="sr-only">Actions</span></th></tr>
+      </thead>
+      <tbody>
+        @for (v of vehicles.page()?.items; track v.id) {
+          <tr>
+            <td class="mono">{{ v.vin }}</td>
+            <td>{{ v.modelName }} <span class="muted">{{ v.variantName }}</span></td>
+            <td>{{ v.color }}</td>
+            <td><span class="badge" [attr.data-status]="v.status">{{ v.status }}</span></td>
+            <td>{{ v.soldAt | date: 'mediumDate' }}</td>
+            <td class="actions">
+              <!-- @BR-platform-ui-009 -->
+              @if (v.status === 'Available') {
+                <button type="button" class="btn-quiet" [attr.aria-label]="'Edit ' + v.vin" (click)="edit(v)">Edit</button>
+                <button type="button" class="btn-quiet btn-danger" [attr.aria-label]="'Delete ' + v.vin" (click)="toDelete.set(v)">Delete</button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </app-list>
+</section>
+
+@if (editing(); as form) {
+  <app-dialog [title]="form.id === null ? 'Add vehicle' : 'Edit vehicle'" [submitLabel]="form.id === null ? 'Add vehicle' : 'Save'"
+    [action]="saving" (submitted)="save(form)" (closed)="editing.set(null)">
+    @if (form.id === null) {
+      <app-picker label="Model and variant" empty="No variants yet. Add one under Models." [required]="true" [search]="findVariants" [(selected)]="form.variant" />
+    } @else {
+      <p>{{ form.variant?.label }}</p>
+    }
+    <label>VIN
+      <input class="mono upper" [(ngModel)]="form.vin" required pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" title="17 letters and digits, without I, O and Q"
+        autocomplete="off" autocapitalize="characters" spellcheck="false" />
+      <small class="hint">17 letters and digits, without I, O and Q.</small>
+    </label>
+    <label>Color <input [(ngModel)]="form.color" required maxlength="50" /></label>
+  </app-dialog>
+}
+
+@if (toDelete(); as v) {
+  <app-confirm title="Delete vehicle" [action]="deleting" (confirmed)="remove(v)" (closed)="toDelete.set(null)">
+    <p>Delete the vehicle <code>{{ v.vin }}</code>? This can't be undone, and its VIN can't be used again.</p>
+  </app-confirm>
+}
