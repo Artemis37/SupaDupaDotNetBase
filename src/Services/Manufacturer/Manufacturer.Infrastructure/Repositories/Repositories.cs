@@ -169,7 +169,7 @@ namespace Manufacturer.Infrastructure.Repositories
             var totalCount = await query.CountAsync();
 
             var vehicles = await query
-                .OrderBy(v => v.Id)
+                .OrderByDescending(v => v.Id)
                 .Skip((pageNumber - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();

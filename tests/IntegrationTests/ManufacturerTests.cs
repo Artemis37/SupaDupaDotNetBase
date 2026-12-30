@@ -478,6 +478,18 @@ public class ManufacturerTests
         Assert.That(delete.Message, Is.EqualTo("Sold vehicles cannot be deleted"));
     }
 
+    // @BR-platform-ui-001
+    [Test]
+    public async Task The_newest_vehicle_is_first_in_the_list()
+    {
+        var manufacturer = await _platform.CreateManufacturerAsync();
+        var stock = await _platform.AddStockAsync(manufacturer, vehicleCount: 3);
+
+        var firstPage = await _platform.Manufacturer(manufacturer.Token).GetAsync<PagedResult<VehicleDto>>("api/vehicles?pageSize=2");
+
+        Assert.That(firstPage.Data.Items.Select(v => v.Id), Is.EqualTo(new[] { stock.VehicleIds[2], stock.VehicleIds[1] }));
+    }
+
     private static async Task<VehicleModelDto> GetModelAsync(ApiClient client, int modelId)
     {
         var models = await client.GetAsync<List<VehicleModelDto>>("api/models");

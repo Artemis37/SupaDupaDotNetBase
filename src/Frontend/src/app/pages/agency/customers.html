@@ -40,8 +40,8 @@
     </label>
     <label>Email (optional) <input type="email" [(ngModel)]="form.email" maxlength="254" autocomplete="off" /></label>
     <label>Phone (optional)
-      <input type="tel" [(ngModel)]="form.phoneNumber" maxlength="30" pattern="\s*\+?[\s.\(\)\-]*[0-9][0-9\s.\(\)\-]*"
-        title="Digits, spaces, dots, hyphens and brackets, with an optional + at the start" autocomplete="off" />
+      <input type="tel" [(ngModel)]="form.phoneNumber" maxlength="30" [pattern]="phonePattern"
+        title="Digits, spaces, dots, hyphens and brackets. It can start with + and end with an extension, such as x12" autocomplete="off" />
     </label>
   </app-dialog>
 }

@@ -10,6 +10,7 @@ import { ListComponent } from '../../shared/list';
 import { PagedList } from '../../shared/paged-list';
 import { SearchComponent } from '../../shared/search';
 import { Toasts } from '../../shared/toasts';
+import { PHONE_PATTERN } from './phone';
 
 interface CustomerForm {
   /** null for a new one. */
@@ -33,6 +34,7 @@ export class AgencyCustomers {
     { searchText: '' },
   );
 
+  protected readonly phonePattern = PHONE_PATTERN;
   protected readonly editing = signal<CustomerForm | null>(null);
   protected readonly saving = new Action();
   protected readonly toDelete = signal<CustomerDto | null>(null);

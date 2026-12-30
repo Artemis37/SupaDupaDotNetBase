@@ -58,3 +58,41 @@ Authorization: Bearer {{ManufacturerToken}}
 ### Buy requests received
 GET {{Manufacturer_HostAddress}}/api/buy-requests
 Authorization: Bearer {{ManufacturerToken}}
+
+### Correct the manufacturer profile
+PUT {{Manufacturer_HostAddress}}/api/manufacturers/me
+Authorization: Bearer {{ManufacturerToken}}
+Content-Type: application/json
+
+{
+  "name": "Acme Motors",
+  "country": "Vietnam"
+}
+
+### Correct model 1
+PUT {{Manufacturer_HostAddress}}/api/models/1
+Authorization: Bearer {{ManufacturerToken}}
+Content-Type: application/json
+
+{
+  "name": "Roadster",
+  "type": "Car"
+}
+
+### Correct variant 1 of model 1
+PUT {{Manufacturer_HostAddress}}/api/models/1/variants/1
+Authorization: Bearer {{ManufacturerToken}}
+Content-Type: application/json
+
+{
+  "name": "Roadster GT",
+  "price": 26000
+}
+
+### Delete variant 1 (refused while it has vehicles, sold ones included)
+DELETE {{Manufacturer_HostAddress}}/api/models/1/variants/1
+Authorization: Bearer {{ManufacturerToken}}
+
+### Delete model 1 (refused while it has variants)
+DELETE {{Manufacturer_HostAddress}}/api/models/1
+Authorization: Bearer {{ManufacturerToken}}

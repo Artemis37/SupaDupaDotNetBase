@@ -56,6 +56,8 @@ To stop a service, name its stack: `docker compose -f docker/agency/docker-compo
 | 26 | Two models of one manufacturer can end up with the same name | `POST /api/models` twice at the same moment with the same `name` |
 | 27 | Two windows edit the same record: the last save wins, and the other change is lost without a message | Open the same customer for editing in two tabs, change the name in one and the phone number in the other, and save both |
 | 28 | A manufacturer or model that gets a new name keeps its old name in an agency's stock, until the agency imports vehicles of that model again | Buy a vehicle in Agency, change the name of its model in Manufacturer, and look at the inventory of the agency |
+| 29 | An agency can pay another price than the one it agreed to, when the manufacturer changes the price in between. The agency is told only afterwards. | Agency, Buy vehicles: open the purchase of a variant. Change the price of that variant in Manufacturer in a second tab, then buy |
+| 30 | A customer who is deleted in the last step of a sale leaves a sale without a customer | Read `CustomerAndSaleCommands.cs` and `DeleteCustomerCommand.cs`: one reads the customer, the other counts the sales, and both save after that. Pause both in a debugger before they save |
 
 ## Load tests (LoadTest → Docker)
 
