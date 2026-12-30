@@ -1,6 +1,6 @@
 # Glossary
 
-The words this project uses for its platforms, its load tests and its monitoring.
+The words this project uses for its platforms, its dashboard, its load tests and its monitoring.
 
 **Account**:
 One login, with the role manufacturer, agency or admin. The company behind it is described by its **Profile**.
@@ -8,6 +8,9 @@ _Avoid_: user
 
 **Buy request**:
 A purchase of vehicles by an agency, as the manufacturer sees it. The agency sees the same purchase as an **Import**.
+
+**Dashboard**:
+The area with figures across all companies. It is not a **Platform**, which belongs to one company.
 
 **Dropped request**:
 A request a **Load test** should have sent but couldn't start on time. It never reached an API.
@@ -62,6 +65,18 @@ _Avoid_: telemetry, traces
 **Response time**:
 How long a request takes to be answered. A **Load test** result measures it in the **Load generator**. Kibana shows it as measured in the API, so without the time on the way there.
 _Avoid_: latency
+
+**Sale**:
+A vehicle that got a new owner for money: from a manufacturer to an agency, or from an agency to a customer. Unlike an **Order**, it can't have failed.
+_Avoid_: order, purchase
+
+**Sales value**:
+The prices of a number of **Sales** added together. It says nothing about profit.
+_Avoid_: revenue, earnings
+
+**Stock**:
+The vehicles a company can sell now.
+_Avoid_: inventory
 
 **Target rate**:
 The requests per second the admin asked a **Load test** to send.
