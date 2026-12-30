@@ -1,55 +1,65 @@
 <section class="card">
-  <div class="card-head">
-    <h2>Sell a vehicle <span class="muted small">reserve (Agency) → charge (Payment) → sold (Agency)</span></h2>
-    <button type="button" class="btn-small btn-secondary" (click)="loadSales()">Reload</button>
-  </div>
-  @if (vehicles().length === 0 || customers().length === 0) {
-    <p class="muted">You need a vehicle in stock and a customer. Add them on the Agency page.</p>
-  } @else {
-    <form class="inline-form" (ngSubmit)="placeOrder()">
-      <label>Vehicle in stock
-        <select name="vehicle" [ngModel]="orderForm.vehicleId" (ngModelChange)="pickVehicle($event)">
-          @for (v of vehicles(); track v.id) { <option [ngValue]="v.id">#{{ v.id }} {{ v.modelName }} {{ v.variantName }}, {{ v.color }}</option> }
-        </select>
-      </label>
-      <label>Customer
-        <select name="customer" [(ngModel)]="orderForm.customerId">
-          @for (c of customers(); track c.id) { <option [ngValue]="c.id">#{{ c.id }} {{ c.fullName }}</option> }
-        </select>
-      </label>
-      <label>Amount <input name="amount" type="number" min="0.01" step="0.01" [(ngModel)]="orderForm.amount" required /></label>
-      <button type="submit" [disabled]="orderAction.busy()">{{ orderAction.busy() ? 'Selling…' : 'Sell' }}</button>
-    </form>
+  <h2>Sell a vehicle</h2>
+  <p>
+    Sales reserves the vehicle in Agency, charges the customer in Payment, then marks the vehicle as sold in Agency.
+    Change how payments behave under <a routerLink="/lab/sync-and-payments">Sync and payments</a>.
+  </p>
+  @if (state(); as s) {
+    @if (s.inStock === 0 || s.customers === 0) {
+      <p class="muted">
+        This agency needs {{ s.inStock === 0 ? (s.customers === 0 ? 'a vehicle in stock and a customer' : 'a vehicle in stock') : 'a customer' }} for a sale.
+        Add {{ s.inStock === 0 && s.customers === 0 ? 'them' : 'one' }} in the <a routerLink="/agency">Agency</a> platform.
+        @if (s.inStock === 0) { A vehicle can also be <a routerLink="/lab/demo-data">imported by its id</a>. }
+      </p>
+    } @else {
+      <form class="fields" ngNativeValidate (ngSubmit)="sell()">
+        <app-picker label="Vehicle in stock" [required]="true" [search]="findVehicles" [selected]="vehicle()" (selectedChange)="pickVehicle($event)" />
+        <app-picker label="Customer" [required]="true" [search]="findCustomers" [(selected)]="customer" />
+        <label>Amount in US dollars
+          <input name="amount" type="number" inputmode="decimal" min="0.01" max="1000000000" step="0.01" [(ngModel)]="amount" required />
+        </label>
+        <div class="button-row"><button type="submit" [disabled]="selling.busy()">{{ selling.busy() ? 'Selling…' : 'Sell' }}</button></div>
+      </form>
+    }
+  } @else if (!loading.error()) {
+    <p class="muted" role="status">Loading…</p>
   }
-  <app-status [action]="orderAction" />
-  <app-status [action]="loadAction" />
-  <p class="muted">Vehicles reserved right now: <strong>{{ reservedCount() }}</strong></p>
+  <app-status [action]="selling" />
 </section>
 
-<section class="card">
-  <h2>Latest orders <span class="muted small">what each service recorded</span></h2>
-  @if (orders().length === 0) {
-    <p class="muted">No orders yet.</p>
-  } @else {
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>Order</th><th>Vehicle</th><th class="num">Amount</th><th>Order status (Sales)</th><th>Payment status (Payment)</th><th>Created</th><th>Reason</th></tr></thead>
-        <tbody>
-          @for (o of orders(); track o.id) {
-            <tr>
-              <td>#{{ o.id }}</td>
-              <td>#{{ o.importedVehicleId }}</td>
-              <td class="num">{{ o.amount | currency }}</td>
-              <td><span class="badge" [attr.data-status]="o.status">{{ o.status }}</span></td>
-              <td>
-                @if (paymentOf(o); as p) { <span class="badge" [attr.data-status]="p.status">{{ p.status }}</span> } @else { <span class="muted">None</span> }
-              </td>
-              <td>{{ o.createdAt | date: 'mediumTime' }}</td>
-              <td>{{ o.failureReason ?? '' }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  }
-</section>
+<div class="page-head">
+  <h2>Latest orders</h2>
+  <button type="button" class="btn-small btn-secondary" [disabled]="loading.busy()" (click)="load()">{{ loading.busy() ? 'Loading…' : 'Reload' }}</button>
+</div>
+<app-status [action]="loading" />
+@if (state(); as s) {
+  <p>What Sales and Payment each recorded. Vehicles reserved right now: <strong>{{ s.reserved | number }}</strong></p>
+  <section class="table-card">
+    @if (s.orders.length === 0) {
+      <div class="empty"><p>No orders yet.</p></div>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Order</th><th>Date</th><th>Vehicle</th><th class="num">Amount</th><th>Status in Sales</th><th>Status in Payment</th><th>Reason</th></tr>
+          </thead>
+          <tbody>
+            @for (o of s.orders; track o.id) {
+              <tr>
+                <td>{{ o.id }}</td>
+                <td>{{ o.createdAt | date: 'MMM d, y, h:mm:ss a' }}</td>
+                <td>#{{ o.importedVehicleId }}</td>
+                <td class="num">{{ o.amount | currency }}</td>
+                <td><span class="badge" [attr.data-status]="o.status">{{ o.status }}</span></td>
+                <td>
+                  @for (p of paymentsOf(o); track p.id) { <span class="badge" [attr.data-status]="p.status">{{ p.status }}</span> } @empty { <span class="muted">None</span> }
+                </td>
+                <td class="wrap">{{ o.failureReason }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}

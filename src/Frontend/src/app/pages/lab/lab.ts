@@ -1,7 +1,11 @@
 import { Component } from '@angular/core';
 import { Section, SectionsComponent } from '../../shared/sections';
 
-/** The Lab has no account of its own. A section that needs one shows its own area. */
+// @BR-platform-ui-023
+/**
+ * Everything that generates data, simulates behaviour or puts load on the services.
+ * The Lab has no account of its own: what needs one shows its own area, for the admin or for an agency.
+ */
 @Component({
   selector: 'app-lab-page',
   imports: [SectionsComponent],

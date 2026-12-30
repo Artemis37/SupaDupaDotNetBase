@@ -39,16 +39,6 @@ import {
   VehicleType,
 } from './models';
 
-const SERVICE_NAMES: Record<ServiceName, string> = {
-  identity: 'Identity',
-  manufacturer: 'Manufacturer',
-  agency: 'Agency',
-  sync: 'Sync',
-  sales: 'Sales',
-  payment: 'Payment',
-  loadtest: 'Load test',
-};
-
 /** A failed call, flattened from the ApiResponse error envelope (or a network failure). */
 export class ApiError extends Error {
   constructor(
@@ -60,13 +50,13 @@ export class ApiError extends Error {
     super(message);
   }
 
-  static from(error: unknown, service?: ServiceName): ApiError {
+  static from(error: unknown): ApiError {
     if (error instanceof ApiError) return error;
     if (!(error instanceof HttpErrorResponse)) return new ApiError(error instanceof Error ? error.message : String(error), 0);
 
     // 502 and 504 come from the dev server's proxy when nothing answers behind it.
     if ([0, 502, 504].includes(error.status)) {
-      return new ApiError(`The ${service ? SERVICE_NAMES[service] + ' ' : ''}service doesn't answer. Check that it is running.`, error.status);
+      return new ApiError("The service can't be reached right now. Try again in a moment.", error.status);
     }
 
     const body = error.error as Partial<ApiResponse<unknown>> | null;
@@ -220,7 +210,7 @@ export class ApiService {
   }
 
   // ---------- Admin: sync job, mock data, payment behaviour ----------
-  /** Polled by the Lab page, so it stays out of the request log. */
+  /** Polled by the Lab, so it stays out of the request log. */
   getSyncStatus() {
     return this.send<SyncStatusDto>('GET', 'sync', '/api/sync', undefined, undefined, new HttpContext().set(SKIP_REQUEST_LOG, true));
   }
@@ -250,7 +240,7 @@ export class ApiService {
   }
 
   // ---------- Admin: load tests ----------
-  /** Polled by the Lab page, so it stays out of the request log. */
+  /** Polled by the Lab, so it stays out of the request log. */
   getLoadTests() {
     return this.send<LoadTestOverviewDto>('GET', 'loadtest', '/api/load-tests', undefined, undefined, new HttpContext().set(SKIP_REQUEST_LOG, true));
   }
@@ -306,7 +296,7 @@ export class ApiService {
     } catch (error) {
       // @BR-platform-ui-020
       if (this.token && error instanceof HttpErrorResponse && error.status === 401) this.session.refuse(this.token);
-      throw ApiError.from(error, service);
+      throw ApiError.from(error);
     }
   }
 

@@ -5,25 +5,30 @@ import { ServiceName } from '../../core/models';
 import { Action } from '../../shared/action';
 import { StatusComponent } from '../../shared/status';
 
-/** Where the browser finds each service. */
+/** Where the browser finds each service. Needs no login. */
 @Component({
   selector: 'app-addresses-page',
   imports: [FormsModule, StatusComponent],
   template: `
     <header class="page-head"><h1>Service addresses</h1></header>
     <section class="card">
-      <p class="muted">The defaults go through the web server of this page to <code>http://localhost:5101</code> to <code>5107</code>.
-        A service can also be called directly, for example at <code>https://localhost:7102</code>.</p>
-      <form class="fields" (ngSubmit)="save()">
-        @for (s of services; track s.name) {
-          <label>{{ s.label }} <input [name]="s.name" [(ngModel)]="urls[s.name]" /></label>
-        }
+      <p>The default addresses go through the web server of this page, to the ports 5101 to 5107 on this computer.
+        A service can also be called directly, for example at <code>https://localhost:7102</code>. This browser remembers the addresses.</p>
+      <form class="fields wide" ngNativeValidate (ngSubmit)="save()">
+        <div class="field-row">
+          @for (s of services; track s.name) {
+            <label>{{ s.label }}
+              <input [name]="s.name" [(ngModel)]="urls[s.name]" required pattern="(/|https?://).+" title="Starts with http://, https:// or /."
+                autocomplete="off" autocapitalize="none" spellcheck="false" />
+            </label>
+          }
+        </div>
+        <app-status [action]="saving" />
         <div class="button-row">
           <button type="submit">Save</button>
           <button type="button" class="btn-secondary" (click)="reset()">Use the defaults</button>
         </div>
       </form>
-      <app-status [action]="action" />
     </section>
   `,
 })
@@ -40,16 +45,16 @@ export class AddressesPage {
     { name: 'loadtest', label: 'Load test' },
   ];
   protected urls: BaseUrls = { ...this.config.baseUrls() };
-  protected readonly action = new Action();
+  protected readonly saving = new Action();
 
-  save(): void {
+  protected save(): void {
     this.config.save(this.urls);
-    this.action.success.set('Saved.');
+    this.saving.success.set('Saved. All areas use these addresses now.');
   }
 
-  reset(): void {
+  protected reset(): void {
     this.config.reset();
     this.urls = { ...this.config.baseUrls() };
-    this.action.success.set('The defaults are back.');
+    this.saving.success.set('The default addresses are back.');
   }
 }

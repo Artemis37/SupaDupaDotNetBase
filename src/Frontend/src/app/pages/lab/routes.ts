@@ -1,11 +1,11 @@
 import { Routes } from '@angular/router';
 import { AreaComponent, AreaData } from '../../shared/area';
-import { LabAdminComponent } from './admin';
 import { AddressesPage } from './addresses';
 import { DemoDataPage } from './demo-data';
 import { LabPage } from './lab';
-import { LoadTestsComponent } from './load-tests';
-import { LabSaleComponent } from './sale';
+import { LabLoadTests } from './load-tests';
+import { LabSale } from './sale';
+import { LabSyncAndPayments } from './sync-and-payments';
 
 export default [
   {
@@ -16,17 +16,17 @@ export default [
       {
         path: 'sync-and-payments',
         component: AreaComponent,
-        data: { area: 'labAdmin', title: 'Sync and payments', content: LabAdminComponent } satisfies AreaData,
+        data: { area: 'labAdmin', title: 'Sync and payments', content: LabSyncAndPayments } satisfies AreaData,
       },
       {
         path: 'load-tests',
         component: AreaComponent,
-        data: { area: 'labAdmin', title: 'Load tests', content: LoadTestsComponent } satisfies AreaData,
+        data: { area: 'labAdmin', title: 'Load tests', content: LabLoadTests } satisfies AreaData,
       },
       {
         path: 'sale',
         component: AreaComponent,
-        data: { area: 'labAgency', title: 'Sale across services', content: LabSaleComponent } satisfies AreaData,
+        data: { area: 'labAgency', title: 'Sale across services', content: LabSale } satisfies AreaData,
       },
       { path: 'addresses', component: AddressesPage },
       { path: '**', redirectTo: 'demo-data' },

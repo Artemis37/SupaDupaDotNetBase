@@ -1,73 +1,107 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ApiError, ApiService } from '../../core/api.service';
 import { CustomerDto, InventoryItemDto, OrderDto, PaymentDto } from '../../core/models';
 import { Action } from '../../shared/action';
+import { PICKER_SIZE, PickerComponent, PickerOption } from '../../shared/picker';
 import { StatusComponent } from '../../shared/status';
+
+/** How many orders are compared. Payment only answers with the agency's 20 latest payments. */
+const LATEST = 20;
+
+interface VehicleOption extends PickerOption {
+  price: number;
+}
 
 /** Sells a vehicle and compares what Sales and Payment each recorded. */
 @Component({
   selector: 'app-lab-sale',
-  imports: [FormsModule, DatePipe, CurrencyPipe, StatusComponent],
+  imports: [FormsModule, CurrencyPipe, DatePipe, DecimalPipe, RouterLink, PickerComponent, StatusComponent],
   templateUrl: './sale.html',
 })
-export class LabSaleComponent {
+export class LabSale {
   private readonly api = inject(ApiService);
 
-  protected readonly vehicles = signal<InventoryItemDto[]>([]);
-  protected readonly customers = signal<CustomerDto[]>([]);
-  protected readonly orders = signal<OrderDto[]>([]);
-  protected readonly payments = signal<PaymentDto[]>([]);
-  protected readonly reservedCount = signal(0);
-  protected readonly loadAction = new Action();
-  protected readonly orderAction = new Action();
-  protected orderForm: { vehicleId: number | null; customerId: number | null; amount: number | null } = { vehicleId: null, customerId: null, amount: null };
+  protected readonly vehicle = signal<PickerOption | null>(null);
+  protected readonly customer = signal<PickerOption | null>(null);
+  protected readonly amount = signal<number | null>(null);
+  protected readonly selling = new Action();
+
+  /** What the services answered last, or null before the first answer. */
+  protected readonly state = signal<{ inStock: number; reserved: number; customers: number; orders: OrderDto[]; payments: PaymentDto[] } | null>(null);
+  protected readonly loading = new Action();
 
   constructor() {
-    void this.loadSales();
+    void this.load();
   }
 
-  async loadSales(): Promise<void> {
-    await this.loadAction.run(async () => {
+  protected readonly findVehicles = async (text: string): Promise<PickerOption[]> =>
+    (await this.api.getInventory({ searchText: text, status: 'InStock', pageSize: PICKER_SIZE + 1 })).items.map(vehicleOption);
+
+  protected readonly findCustomers = async (text: string): Promise<PickerOption[]> =>
+    (await this.api.getCustomers({ searchText: text, pageSize: PICKER_SIZE + 1 })).items.map(customerOption);
+
+  protected async load(): Promise<void> {
+    await this.loading.run(async () => {
       const [inStock, reserved, customers, orders, payments] = await Promise.all([
-        this.api.getInventory({ status: 'InStock', pageNumber: 1, pageSize: 100 }),
-        this.api.getInventory({ status: 'Reserved', pageNumber: 1, pageSize: 1 }),
-        this.api.getCustomers({ pageNumber: 1, pageSize: 100 }),
-        this.api.getOrders({ pageSize: 20 }),
+        this.api.getInventory({ status: 'InStock', pageSize: 1 }),
+        this.api.getInventory({ status: 'Reserved', pageSize: 1 }),
+        this.api.getCustomers({ pageSize: 1 }),
+        this.api.getOrders({ pageSize: LATEST }),
         this.api.getPayments(),
       ]);
-      this.vehicles.set(inStock.items);
-      this.reservedCount.set(reserved.totalCount);
-      this.customers.set(customers.items);
-      this.orders.set(orders.items);
-      this.payments.set(payments);
-      this.orderForm.customerId ??= customers.items[0]?.id ?? null;
-      if (!inStock.items.some((v) => v.id === this.orderForm.vehicleId)) this.pickVehicle(inStock.items[0]?.id ?? null);
+      // A sale can start right away: the first of each is chosen.
+      if (!this.vehicle() && inStock.items[0]) this.pickVehicle(vehicleOption(inStock.items[0]));
+      if (!this.customer() && customers.items[0]) this.customer.set(customerOption(customers.items[0]));
+      this.state.set({
+        inStock: inStock.totalCount,
+        reserved: reserved.totalCount,
+        customers: customers.totalCount,
+        orders: orders.items,
+        payments,
+      });
     });
   }
 
-  pickVehicle(id: number | null): void {
-    this.orderForm.vehicleId = id;
-    this.orderForm.amount = this.vehicles().find((v) => v.id === id)?.purchasePrice ?? null;
+  protected pickVehicle(option: PickerOption | null): void {
+    this.vehicle.set(option);
+    this.amount.set((option as VehicleOption | null)?.price ?? null);
   }
 
-  async placeOrder(): Promise<void> {
-    const { vehicleId, customerId, amount } = this.orderForm;
-    if (vehicleId === null || customerId === null || amount === null) return;
-    await this.orderAction.run(
+  protected async sell(): Promise<void> {
+    const vehicle = this.vehicle();
+    const customer = this.customer();
+    const amount = this.amount();
+    if (this.selling.busy() || !vehicle || !customer || amount === null) return;
+
+    let ended = false;
+    await this.selling.run(
       async () => {
-        const order = await this.api.createOrder({ importedVehicleId: vehicleId, customerId, amount });
-        if (order.status !== 'Completed') throw new ApiError(`Order #${order.id} failed. ${order.failureReason}`, 0);
+        const order = await this.api.createOrder({ importedVehicleId: vehicle.id, customerId: customer.id, amount });
+        ended = true;
+        // A failed order is a normal answer, not an error of the service.
+        if (order.status !== 'Completed') throw new ApiError(`Order ${order.id} failed. ${(order.failureReason ?? 'No reason was given').replace(/\.?$/, '.')}`, 200);
         return order;
       },
-      (order) => `Order #${order.id} completed.`,
+      (order) => `Order ${order.id} completed.`,
     );
-    await this.loadSales();
+    // Sold, or held by a failed order: `load` chooses the next one in stock.
+    if (ended) this.pickVehicle(null);
+    await this.load();
   }
 
-  /** What the Payment service recorded for an order, whatever the order itself says. */
-  protected paymentOf(order: OrderDto): PaymentDto | undefined {
-    return this.payments().find((p) => p.orderId === order.id);
+  /** What Payment recorded for an order, whatever the order itself says. Paying twice shows twice. */
+  protected paymentsOf(order: OrderDto): PaymentDto[] {
+    return this.state()?.payments.filter((p) => p.orderId === order.id) ?? [];
   }
+}
+
+function vehicleOption(v: InventoryItemDto): VehicleOption {
+  return { id: v.id, label: `#${v.id} ${v.modelName} ${v.variantName}, ${v.color}`, hint: v.vin, price: v.purchasePrice };
+}
+
+function customerOption(c: CustomerDto): PickerOption {
+  return { id: c.id, label: c.fullName, hint: c.email ?? c.phoneNumber ?? undefined };
 }

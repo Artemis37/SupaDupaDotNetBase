@@ -10,7 +10,7 @@
                         tr.detail-row is what it opens
   .badge[data-status]   colored by the status of the services
   .empty                nothing to show: a sentence and perhaps a button (<app-list> makes it)
-  .card, .facts         a box (.narrow for one form in the middle of the page); label and value pairs in a <dl>
+  .card, .facts         a box, with a .card-head when there is something next to its title (.narrow for one form in the middle of the page); label and value pairs in a <dl>
   .fields, .field-row   fields below each other; two next to each other. <app-dialog> lays out its fields itself
   .hint                 small text under a field
   .btn-secondary, .btn-quiet, .btn-danger, .btn-danger-solid, .btn-small, .btn-icon
@@ -176,10 +176,6 @@ svg {
   font-size: 12px;
   font-weight: 400;
   margin: 0;
-}
-
-.text-error {
-  color: var(--danger);
 }
 
 .sr-only {
@@ -439,11 +435,32 @@ app-account-menu {
   overflow: hidden;
 }
 
+/* The title of a card, and a badge or the account menu next to it. */
 .card-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
+  margin-bottom: 10px;
+}
+
+:is(.card-head, .page-head) h2 {
+  margin: 0;
+}
+
+.card > p,
+.card app-area > p,
+.card app-area > section > p {
+  max-width: 75ch;
+  margin: 0 0 14px;
+}
+
+.card > p:last-child {
+  margin-bottom: 0;
+}
+
+.card .facts + * {
+  margin-top: 14px;
 }
 
 .grid-2 {
@@ -457,9 +474,8 @@ app-account-menu {
   margin-bottom: 0;
 }
 
-.grid-2 + .card,
-.grid-2 + .grid-2 {
-  margin-top: 16px;
+.grid-2 + h2 {
+  margin-top: 24px;
 }
 
 .facts {
@@ -486,15 +502,21 @@ form {
   margin-bottom: 10px;
 }
 
-form.inline-form {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: flex-end;
-}
-
 form.fields {
   max-width: 420px;
   margin-bottom: 0;
+}
+
+app-area .segmented {
+  max-width: 420px;
+}
+
+form.fields.wide {
+  max-width: 720px;
+}
+
+form.fields.wide .field-row {
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
 }
 
 dialog form.fields {
@@ -569,9 +591,10 @@ input.upper {
   text-transform: uppercase;
 }
 
-input.qty {
-  width: 64px;
+td input.limit {
+  width: 96px;
   padding: 3px 6px;
+  text-align: right;
 }
 
 /* ---------- buttons ---------- */
@@ -648,7 +671,18 @@ button:disabled {
 .button-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+}
+
+.link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+
+.card > .link-row {
+  margin-top: 14px;
 }
 
 /* ---------- dialog, picker, toasts ---------- */
@@ -870,10 +904,6 @@ app-status {
   overflow-x: auto;
 }
 
-.card .table-wrap {
-  margin-top: 8px;
-}
-
 .table-wrap.is-loading {
   opacity: 0.6;
 }
@@ -928,6 +958,14 @@ td.num,
 th.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* Longer text, such as an error. */
+td.wrap {
+  min-width: 220px;
+  max-width: 480px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 td.actions {
@@ -986,6 +1024,10 @@ tr.detail-row table + * {
   margin-top: 12px;
 }
 
+tr.detail-row .grid-2 > table {
+  margin-top: 0;
+}
+
 .table-card tr.detail-row table :is(th, td):first-child {
   padding-left: 0;
 }
@@ -998,14 +1040,22 @@ tr.detail-row form {
   margin: 0;
 }
 
-ul.plain,
-ul.steps {
-  margin: 0;
-  padding-left: 18px;
+.table-foot {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.table-foot .alert {
+  margin-top: 0;
 }
 
 ul.steps {
-  margin-top: 12px;
+  margin: 14px 0;
+  padding-left: 18px;
+}
+
+ul.steps:empty {
+  display: none;
 }
 
 .pager {

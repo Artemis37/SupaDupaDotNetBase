@@ -1,71 +1,82 @@
 import { Component, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Area } from '../../core/accounts';
 import { ApiFactory, ApiService } from '../../core/api.service';
 import { AccountRole } from '../../core/models';
 import { SessionService } from '../../core/session.service';
 import { Action } from '../../shared/action';
+import { AreaComponent } from '../../shared/area';
 import { StatusComponent } from '../../shared/status';
-import { randomVin } from '../../shared/vin';
+import { LabImportById } from './import-by-id';
+import { LabMockVehicles } from './mock-vehicles';
+import { randomVin } from './vin';
 
 const DEMO_PASSWORD = 'Password@1';
 
-/** Makes a manufacturer and an agency with something to sell. Needs no login. */
+/** Three ways to get data. The first needs no login, the others have the account of their own card. */
 @Component({
   selector: 'app-demo-data-page',
-  imports: [StatusComponent],
-  template: `
-    <header class="page-head"><h1>Demo data</h1></header>
-    <section class="card">
-      <h2>Manufacturer and agency</h2>
-      <p class="muted">Makes a new manufacturer and a new agency with their profiles, a model with a variant, three vehicles and a customer.
-        Both get the password <code>{{ password }}</code>.</p>
-      <button type="button" (click)="makePair()" [disabled]="action.busy()">{{ action.busy() ? 'Making demo data…' : 'Make demo data' }}</button>
-      @if (steps().length) {
-        <ul class="steps">
-          @for (step of steps(); track $index) { <li>{{ step }}</li> }
-        </ul>
-      }
-      <app-status [action]="action" />
-    </section>
-  `,
+  imports: [RouterLink, AreaComponent, StatusComponent],
+  templateUrl: './demo-data.html',
 })
 export class DemoDataPage {
   private readonly apis = inject(ApiFactory);
   private readonly session = inject(SessionService);
 
+  protected readonly mockVehicles = LabMockVehicles;
+  protected readonly importById = LabImportById;
+
   protected readonly password = DEMO_PASSWORD;
-  protected readonly action = new Action();
+  protected readonly making = new Action();
   protected readonly steps = signal<string[]>([]);
+  /** The usernames of the pair that was just made. */
+  protected readonly pair = signal<{ manufacturer: string; agency: string } | null>(null);
 
-  async makePair(): Promise<void> {
+  // @BR-platform-ui-024
+  protected async makePair(): Promise<void> {
     this.steps.set([]);
-    const step = (line: string) => this.steps.update((lines) => [...lines, line]);
+    this.pair.set(null);
     const suffix = Math.random().toString(36).slice(2, 7);
+    const pair = { manufacturer: `mfr-${suffix}`, agency: `agency-${suffix}` };
 
-    await this.action.run(async () => {
-      const manufacturer = await this.newAccount(`mfr-${suffix}`, 'Manufacturer');
-      step(`Registered mfr-${suffix}`);
+    await this.making.run(async () => {
+      const manufacturer = await this.newAccount(pair.manufacturer, 'Manufacturer');
       await manufacturer.createManufacturer({ name: `Demo Motors ${suffix}`, country: 'Japan' });
+      this.finished(`Set up the company Demo Motors ${suffix}`);
       const modelId = await manufacturer.createModel({ name: 'Roadster', type: 'Car' });
+      this.finished('Added the model Roadster');
       const variantId = await manufacturer.createVariant(modelId, { name: 'Sport', price: 25000 });
+      this.finished('Added the variant Sport for $25,000');
       for (const color of ['Red', 'Blue', 'Black']) {
-        await manufacturer.createVehicle({ variantId, vin: randomVin(), color });
+        const id = await manufacturer.createVehicle({ variantId, vin: randomVin(), color });
+        this.finished(`Added a vehicle: ${color}, id ${id}`);
       }
-      step(`Made Demo Motors ${suffix} with the model Roadster and 3 vehicles`);
 
-      const agency = await this.newAccount(`agency-${suffix}`, 'Agency');
-      step(`Registered agency-${suffix}`);
+      const agency = await this.newAccount(pair.agency, 'Agency');
       await agency.createAgency({ name: `Demo Agency ${suffix}`, address: '1 Main Street' });
+      this.finished(`Set up the company Demo Agency ${suffix}`);
       await agency.createCustomer({ fullName: 'Jane Buyer', email: 'jane@example.com', phoneNumber: '+1 555 0100' });
-      step(`Made Demo Agency ${suffix} with the customer Jane Buyer`);
-    }, 'Done. Both accounts are in the account menus. An area that already has an account keeps it.');
+      this.finished('Added the customer Jane Buyer');
+      this.pair.set(pair);
+    }, 'Demo data is ready. Both accounts are in the account menus. An area that already has an account keeps it.');
+  }
+
+  /** The user asks for this account, so it replaces the one the area has. */
+  protected use(area: Area, username: string): void {
+    this.session.select(area, username);
   }
 
   /** Registers an account, adds it to this browser and gives the API client that works as it. */
   private async newAccount(username: string, role: AccountRole): Promise<ApiService> {
     const guest = this.apis.for(null);
     await guest.register({ username, password: DEMO_PASSWORD, confirmPassword: DEMO_PASSWORD, role });
+    this.finished(`Registered ${username} with the password ${DEMO_PASSWORD}`);
     const login = await guest.login({ username, password: DEMO_PASSWORD });
     this.session.add(username, login);
     return this.apis.for(login.token);
+  }
+
+  private finished(step: string): void {
+    this.steps.update((steps) => [...steps, step]);
   }
 }

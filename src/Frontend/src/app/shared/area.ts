@@ -38,14 +38,20 @@ export interface AreaData {
 /**
  * An area with its own account: a header with the account menu, and `content` once there is a valid login.
  * Routes use it as their component, with an AreaData. Child routes belong in a `<router-outlet>` inside `content`.
+ * A page can also have one in a card, with `inCard`. What it says about itself (`<ng-content>`) then shows without a login too.
  */
 @Component({
   selector: 'app-area',
   imports: [AccountMenuComponent, SignInComponent, AreaContentComponent],
   host: { '[attr.data-area]': "isLab() ? 'lab' : area()" },
   template: `
-    <header class="area-head">
-      @if (isLab()) {
+    <header [class]="inCard() ? 'card-head' : 'area-head'">
+      @if (inCard()) {
+        <div>
+          <h2>{{ title() }}</h2>
+          <div class="muted small">{{ canRegister() ? 'Uses an ' + role() + ' account' : 'Uses the ' + role() + ' account' }}</div>
+        </div>
+      } @else if (isLab()) {
         <h1>{{ title() }}</h1>
       } @else {
         <div>
@@ -55,6 +61,7 @@ export interface AreaData {
       }
       <app-account-menu [area]="area()" />
     </header>
+    <ng-content />
 
     <!-- @BR-platform-ui-022: everything below is made anew when the account or its login changes. -->
     @for (key of [key()]; track key) {
@@ -62,10 +69,12 @@ export interface AreaData {
         <app-area-content [content]="content()" />
       } @else {
         <!-- @BR-platform-ui-020 -->
-        <section class="card narrow">
-          <h2>{{ account() ? 'Log in again' : 'Log in' }}</h2>
+        <section [class]="inCard() ? '' : 'card narrow'">
+          @if (!inCard()) { <h2>{{ account() ? 'Log in again' : 'Log in' }}</h2> }
           @if (account(); as a) {
             <p>The login of <strong>{{ a.username }}</strong> has expired. Log in again to continue.</p>
+          } @else if (inCard()) {
+            <p>Log in to use this.</p>
           } @else {
             <p class="muted">{{ canRegister() ? 'This area needs an account with the role ' + role() + '.' : 'This needs the ' + role() + ' account.' }}</p>
           }
@@ -87,6 +96,7 @@ export class AreaComponent {
   readonly area = input.required<Area>();
   readonly title = input.required<string>();
   readonly content = input.required<Type<unknown>>();
+  readonly inCard = input(false);
 
   private readonly session = inject(SessionService);
 
