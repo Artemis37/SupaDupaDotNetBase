@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiError, ApiService } from '../../core/api.service';
@@ -36,11 +36,14 @@ export class AgencyInventory {
 
   protected readonly selling = signal<SaleForm | null>(null);
   protected readonly sale = new Action();
-  /** A vehicle that wasn't sold and can't be any more, and why. */
-  protected readonly notSold = signal<{ vehicle: InventoryItemDto; reason: string } | null>(null);
+  /** A sale that wasn't completed, of a vehicle that is no longer in stock, and why. */
+  protected readonly notCompleted = signal<{ vehicle: InventoryItemDto; reason: string } | null>(null);
+
+  private left = false;
 
   constructor() {
     void this.vehicles.go(1);
+    inject(DestroyRef).onDestroy(() => (this.left = true));
   }
 
   // @BR-platform-ui-016
@@ -63,7 +66,7 @@ export class AgencyInventory {
         // A failed order is a normal answer, not an error of the service.
         if (order.status !== 'Completed') throw new ApiError(`Order ${order.id} failed. ${failureText(order.failureReason)}.`, 200);
       } catch (error) {
-        // Asked while the dialog is still busy, so that a reserved vehicle can't be ordered again.
+        // Asked while the dialog is still busy, so that it doesn't offer a reserved vehicle again.
         const page = await this.api.getInventory({ ids: [vehicle.id] }).catch(() => null);
         now = page?.items[0] ?? vehicle;
         throw error;
@@ -74,9 +77,12 @@ export class AgencyInventory {
     if (!error) {
       this.selling.set(null);
       this.toasts.show(`${vehicle.modelName} ${vehicle.variantName} sold to ${customer!.label} for ${money(price!)}.`);
+    } else if (this.left) {
+      // The user opened another section, so the dialog with the reason is gone.
+      this.toasts.show(`The sale of ${vehicle.modelName} ${vehicle.variantName} wasn't completed. ${error.message}`);
     } else if (now.status !== 'InStock') {
       this.selling.set(null);
-      this.notSold.set({ vehicle: now, reason: error.message });
+      this.notCompleted.set({ vehicle: now, reason: error.message });
     }
     void this.vehicles.reload();
   }

@@ -59,12 +59,17 @@
   </app-dialog>
 }
 
-@if (notSold(); as n) {
-  <app-dialog title="Vehicle not sold" (closed)="notSold.set(null)">
+@if (notCompleted(); as n) {
+  <app-dialog title="Sale not completed" (closed)="notCompleted.set(null)">
     <div class="alert alert-error" role="alert">{{ n.reason }}</div>
     <p>
       {{ n.vehicle.modelName }} {{ n.vehicle.variantName }} <code>{{ n.vehicle.vin }}</code>
-      {{ n.vehicle.status === 'Reserved' ? "is reserved now and can't be sold." : 'was already sold.' }}
+      @if (n.vehicle.status === 'Reserved') {
+        is reserved now and can't be sold.
+      } @else {
+        <!-- By someone else, or by this sale when only its answer was lost. -->
+        shows as sold now. Orders and Transactions show to whom.
+      }
     </p>
   </app-dialog>
 }
