@@ -117,6 +117,7 @@ public class AgencyTests
         Assert.That(result.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
     }
 
+    // @ADR-platform-ui-006
     [Test]
     public async Task Selling_a_vehicle_records_the_sale_and_it_cannot_be_sold_twice()
     {

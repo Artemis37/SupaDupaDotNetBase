@@ -76,7 +76,7 @@ if (variants > 0)
 
 **Owns:** `@BR-platform-ui-002`, `@BR-platform-ui-007`, `@BR-platform-ui-008`, `@BR-platform-ui-011`, `@BR-platform-ui-015` | `@ADR-platform-ui-003`, `@ADR-platform-ui-006`
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
   - correct a customer's three fields → returned by the list; saving unchanged → 200; empty name or invalid email → 400
   - another agency updates or deletes the customer → 400 `Customer not found`, nothing changed (use two agencies; cover both shards if the existing tests do)
   - customer without purchases → deleted, gone from the list; with a sale → 400 `Customer has purchases and can't be deleted`; with only a declined order → deleted, and `GET api/orders` still returns the order with its `customerId`
@@ -84,11 +84,11 @@ if (variants > 0)
   - `ids` returns exactly those customers or vehicles, never another agency's
   - 12 orders: page 1 has 10 newest first, page 2 has 2, `totalCount` 12; `status=Failed` filters; `pageSize=101` → 400; another agency's orders are not included (insert orders through `SalesDbContext` when placing them would be slow)
   - adapt the existing `GetAsync<List<Order>>("api/orders")` to `PagedResult<Order>`
-- [ ] **Step 2:** `dotnet test tests/IntegrationTests --filter "FullyQualifiedName~AgencyTests|FullyQualifiedName~SalesTests"` → new tests fail
-- [ ] **Step 3:** Implement with the same validation as the create commands. Ownership comes from the agency query filter (not found). Leave `POST /api/inventory/{id}/sell` as it is and annotate it with `@ADR-platform-ui-006`
-- [ ] **Step 4:** The same command passes. `grep -rn "api/orders" tests/LoadTests` finds nothing that relied on the old list
-- [ ] **Step 5:** Keep the current Lab page working: `getOrders()` in `src/Frontend/src/app/core/api.service.ts` asks for `pageSize=20` and returns `items`. Check with `npx ng build` in `src/Frontend`
-- [ ] **Step 6:** Commit `feat(agency): edit and delete customers, page orders`
+- [x] **Step 2:** `dotnet test tests/IntegrationTests --filter "FullyQualifiedName~AgencyTests|FullyQualifiedName~SalesTests"` → new tests fail
+- [x] **Step 3:** Implement with the same validation as the create commands. Ownership comes from the agency query filter (not found). Leave `POST /api/inventory/{id}/sell` as it is and annotate it with `@ADR-platform-ui-006`
+- [x] **Step 4:** The same command passes. `grep -rn "api/orders" tests/LoadTests` finds nothing that relied on the old list
+- [x] **Step 5:** Keep the current Lab page working: `getOrders()` in `src/Frontend/src/app/core/api.service.ts` asks for `pageSize=20` and returns `items`. Check with `npx ng build` in `src/Frontend`
+- [x] **Step 6:** Commit `feat(agency): edit and delete customers, page orders`
 
 ### Task 3: [UI] One account per area, and the shared parts
 

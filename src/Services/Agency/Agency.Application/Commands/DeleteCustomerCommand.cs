@@ -35,6 +35,7 @@ public class DeleteCustomerCommandHandler : ICommandHandler<DeleteCustomerComman
         }
 
         // @BR-platform-ui-011
+        // @ADR-platform-ui-005
         if (await _transactionRepository.CustomerHasSalesAsync(customer.Id))
         {
             return Result.Fail("Customer has purchases and can't be deleted");
