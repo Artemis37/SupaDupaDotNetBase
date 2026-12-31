@@ -7,6 +7,7 @@ import { SessionService } from '../../core/session.service';
 import { Action } from '../../shared/action';
 import { AreaComponent } from '../../shared/area';
 import { StatusComponent } from '../../shared/status';
+import { LabAdminAccounts } from './admin-accounts';
 import { LabImportById } from './import-by-id';
 import { LabMockVehicles } from './mock-vehicles';
 import { randomVin } from './vin';
@@ -15,10 +16,13 @@ import { LabWipe } from './wipe';
 const DEMO_PASSWORD = 'Password@1';
 
 // @BR-main-control-007
-/** Three ways to get data, and the way to get rid of all of it. The first needs no login, the others have the account of their own card. */
+/**
+ * Three ways to get data, the admin accounts, and the way to get rid of everything.
+ * Demo data and the admin accounts need no login, the others have the account of their own card.
+ */
 @Component({
   selector: 'app-main-control-page',
-  imports: [RouterLink, AreaComponent, StatusComponent],
+  imports: [RouterLink, AreaComponent, StatusComponent, LabAdminAccounts],
   templateUrl: './main-control.html',
 })
 export class MainControlPage {

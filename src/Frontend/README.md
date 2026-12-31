@@ -16,6 +16,9 @@ The services have to be running. Either the compose stacks in `docker/` (see the
 never deals with CORS or the dev certificate.
 
 To begin with an empty database, open **Lab → Main control** and press **Make demo data**. It needs no login.
+The Lab itself asks for the Lab password `Password@1` (`LAB_PASSWORD` in `src/app/pages/lab/lab-access.ts`). Identity checks the same one
+for the admin accounts (`LabPassword` in its `appsettings.Development.json`), so change both together. It is in the code of the app, so
+it is no protection on a public network.
 To empty all databases again, press **Wipe all data** at the bottom of that page. It needs the admin login and the wipe password `Password@1`
 (`WipePassword` in the `appsettings.Development.json` of each service, the same in all). The results of earlier load tests and the monitoring data stay.
 
@@ -57,6 +60,7 @@ A new account makes its profile first. Something that is still used can't be del
 | Section | What it does | Account |
 |---------|--------------|---------|
 | Main control | Make a manufacturer and an agency, both with the password `Password@1` | None |
+| | List, add, edit and delete admin accounts | None |
 | | Add mock vehicles | Admin |
 | | Import vehicles by their ids | Agency |
 | | Wipe all data of all services, with the wipe password | Admin |
@@ -65,7 +69,8 @@ A new account makes its profile first. Something that is still used can't be del
 | Sale across services | Sell a vehicle, and compare what Sales and Payment each recorded | Agency |
 | Service addresses | Call the services at other addresses, e.g. `https://localhost:7102` when a service runs with the `https` profile (it sends plain-HTTP calls on to HTTPS) | None |
 
-The admin login is `Admin` in the settings of the Identity service.
+There are two kinds of admin login: the one in the settings of the Identity service (`Admin`, by default `admin` with the password
+`Admin@123`), and the admin accounts made in **Main control**, which lists both. A wipe deletes the second kind.
 
 ## Accounts
 

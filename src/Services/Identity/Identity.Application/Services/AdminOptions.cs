@@ -1,6 +1,6 @@
 namespace Identity.Application.Services;
 
-/// <summary>The one admin login. Without a username and password in configuration there is no admin.</summary>
+/// <summary>The admin login from the settings. Without a username and password there is none, and only the admin accounts in the database work.</summary>
 public class AdminOptions
 {
     public const string SectionName = "Admin";
@@ -8,8 +8,11 @@ public class AdminOptions
     public string Username { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
 
+    public bool IsConfigured => Username.Length > 0 && Password.Length > 0;
+
     public bool Matches(string username, string password) =>
-        Username.Length > 0 && Password.Length > 0
-        && string.Equals(username, Username, StringComparison.OrdinalIgnoreCase)
-        && password == Password;
+        IsConfigured && HasUsername(username) && password == Password;
+
+    public bool HasUsername(string username) =>
+        Username.Length > 0 && string.Equals(username, Username, StringComparison.OrdinalIgnoreCase);
 }

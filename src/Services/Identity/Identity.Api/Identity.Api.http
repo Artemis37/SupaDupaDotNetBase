@@ -39,3 +39,17 @@ Content-Type: application/json
 {
   "password": "Password@1"
 }
+
+### Add an admin account. Needs the Lab password, no login
+POST {{Identity_HostAddress}}/api/admin-accounts
+X-Lab-Password: Password@1
+Content-Type: application/json
+
+{
+  "username": "second-admin",
+  "password": "Str0ng!Passw0rd"
+}
+
+### List the admin accounts
+GET {{Identity_HostAddress}}/api/admin-accounts
+X-Lab-Password: Password@1

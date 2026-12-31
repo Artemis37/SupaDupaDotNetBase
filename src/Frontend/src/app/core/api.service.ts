@@ -6,6 +6,7 @@ import { ConfigService } from './config.service';
 import { SKIP_REQUEST_LOG } from './request-log.service';
 import { SessionService } from './session.service';
 import {
+  AdminAccountDto,
   AgencyDto,
   ApiResponse,
   BuyRequestDto,
@@ -121,6 +122,24 @@ export class ApiService {
 
   login(body: LoginRequest) {
     return this.send<LoginResponse>('POST', 'identity', '/api/auth/login', body);
+  }
+
+  /** The admin accounts need the password of the Lab instead of a login. */
+  getAdminAccounts(labPassword: string) {
+    return this.send<AdminAccountDto[]>('GET', 'identity', '/api/admin-accounts', undefined, undefined, undefined, labHeader(labPassword));
+  }
+
+  createAdminAccount(labPassword: string, body: { username: string; password: string }) {
+    return this.send<number>('POST', 'identity', '/api/admin-accounts', body, undefined, undefined, labHeader(labPassword));
+  }
+
+  /** Without a password, the account keeps the one it has. */
+  updateAdminAccount(labPassword: string, id: number, body: { username: string; password: string | null }) {
+    return this.send<unknown>('PUT', 'identity', `/api/admin-accounts/${id}`, body, undefined, undefined, labHeader(labPassword));
+  }
+
+  deleteAdminAccount(labPassword: string, id: number) {
+    return this.send<unknown>('DELETE', 'identity', `/api/admin-accounts/${id}`, undefined, undefined, undefined, labHeader(labPassword));
   }
 
   // ---------- Manufacturer ----------
@@ -317,13 +336,13 @@ export class ApiService {
   // ---------- plumbing ----------
 
   /** Sends a request and unwraps `data` from the ApiResponse envelope; throws ApiError on failure. */
-  private async send<T>(method: string, service: ServiceName, path: string, body?: unknown, query?: Params, context?: HttpContext): Promise<T> {
+  private async send<T>(method: string, service: ServiceName, path: string, body?: unknown, query?: Params, context?: HttpContext, headers?: Record<string, string>): Promise<T> {
     try {
       const response = await firstValueFrom(
         this.http.request<ApiResponse<T>>(method, this.config.url(service, path), {
           body: body === undefined ? null : body,
           params: toParams(query),
-          headers: this.token ? { Authorization: `Bearer ${this.token}` } : {},
+          headers: { ...headers, ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}) },
           context,
         }),
       );
@@ -390,6 +409,10 @@ function assumeUtc(value: unknown): unknown {
     return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, assumeUtc(inner)]));
   }
   return value;
+}
+
+function labHeader(password: string): Record<string, string> {
+  return { 'X-Lab-Password': password };
 }
 
 function toParams(query?: Params): HttpParams {

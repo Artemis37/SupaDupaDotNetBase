@@ -1,0 +1,53 @@
+<div class="card-head">
+  <div>
+    <h2>Admin accounts</h2>
+    <div class="muted small">Needs no account</div>
+  </div>
+  <button type="button" (click)="add()">Add admin</button>
+</div>
+<p>Accounts for everything here that needs an admin. The one from the settings of the Identity service can only be changed there.</p>
+
+<app-list [list]="accounts" empty="No admin accounts yet.">
+  <table>
+    <thead>
+      <tr><th>Username</th><th>Added on</th><th><span class="sr-only">Actions</span></th></tr>
+    </thead>
+    <tbody>
+      @for (a of accounts.page()?.items; track a.username) {
+        <tr>
+          <td>{{ a.username }}</td>
+          <td>
+            @if (isStored(a)) { {{ a.createdAt | date: 'mediumDate' }} } @else { <span class="badge">From settings</span> }
+          </td>
+          <td class="actions">
+            @if (isStored(a)) {
+              <button type="button" class="btn-quiet" [attr.aria-label]="'Edit ' + a.username" (click)="edit(a)">Edit</button>
+              <button type="button" class="btn-quiet btn-danger" [attr.aria-label]="'Delete ' + a.username" (click)="toDelete.set(a)">Delete</button>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</app-list>
+
+@if (editing(); as form) {
+  <app-dialog [title]="form.id === null ? 'Add admin' : 'Edit admin'" [submitLabel]="form.id === null ? 'Add admin' : 'Save'"
+    [action]="saving" (submitted)="save(form)" (closed)="editing.set(null)">
+    <label>Username
+      <input [(ngModel)]="form.username" required maxlength="255" autocomplete="off" autocapitalize="none" spellcheck="false" />
+    </label>
+    <label>{{ form.id === null ? 'Password' : 'New password (optional)' }}
+      <input type="password" [(ngModel)]="form.password" [required]="form.id === null" autocomplete="new-password" />
+      @if (form.id !== null) { <small class="hint">Leave it empty to keep the old one.</small> }
+    </label>
+  </app-dialog>
+}
+
+@if (toDelete(); as a) {
+  <app-confirm title="Delete admin" [action]="deleting" (confirmed)="remove(a)" (closed)="toDelete.set(null)">
+    <p>Delete the admin <strong>{{ a.username }}</strong>? This can't be undone.</p>
+  </app-confirm>
+}
+
+<app-toasts />

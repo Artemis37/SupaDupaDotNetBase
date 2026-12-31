@@ -13,6 +13,10 @@ export class SessionService {
   /** Tokens a service has refused, whatever their date says. */
   private readonly refused = signal<ReadonlySet<string>>(new Set());
 
+  private readonly wipeCount = signal(0);
+  /** Goes up with every wipe in this window. */
+  readonly wipes = this.wipeCount.asReadonly();
+
   private readonly byArea: Record<Area, () => Session | null> = {
     manufacturer: computed(() => stored.selectedSession(this.state(), 'manufacturer')),
     agency: computed(() => stored.selectedSession(this.state(), 'agency')),
@@ -54,9 +58,13 @@ export class SessionService {
   }
 
   // @BR-main-control-006
-  /** After a wipe: only the admin still exists, because it is a setting and not a row. */
+  /**
+   * After a wipe. Admins stay logged in: the one from the settings still exists, and the login of one from the database
+   * works until it expires, which the wipe itself needs for the services after Identity.
+   */
   forgetWiped(): void {
     this.change((s) => stored.keepRole(s, 'Admin'));
+    this.wipeCount.update((count) => count + 1);
   }
 
   isExpired(session: Session): boolean {

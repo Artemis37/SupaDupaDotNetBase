@@ -43,6 +43,13 @@ export interface RegisterResponse {
   role: AccountRole;
 }
 
+export interface AdminAccountDto {
+  /** null for the admin from the settings, which can't be changed or deleted. */
+  id: number | null;
+  username: string;
+  createdAt: string | null;
+}
+
 export interface LoginRequest {
   username: string;
   password: string;

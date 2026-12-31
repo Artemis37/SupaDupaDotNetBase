@@ -210,8 +210,9 @@ npm install
 npm start
 ```
 
-Open http://localhost:4200, go to **Lab → Main control** and press **Make demo data**. Load tests, mock vehicles and payment
-settings need the admin login, which is set in [docker/manufacturer/docker-compose.yml](docker/manufacturer/docker-compose.yml).
+Open http://localhost:4200, go to **Lab → Main control** (the Lab password is `Password@1`) and press **Make demo data**. Load tests,
+mock vehicles and payment settings need an admin login. Add one under **Admin accounts** on the same page, or use the one set in
+[docker/manufacturer/docker-compose.yml](docker/manufacturer/docker-compose.yml).
 
 The settings you can change are listed at the top of each compose file. Everything about databases, the UI, logging and load tests is
 in its own guide:

@@ -27,9 +27,9 @@ const SERVICES: { name: WipedService; label: string }[] = [
 
     <!-- @BR-main-control-003 -->
     @if (asking()) {
-      <app-confirm title="Wipe all data?" confirmLabel="Wipe all data" busyLabel="Wiping…" [action]="wiping" (confirmed)="wipe()" (closed)="asking.set(false)">
-        <p><strong>This can't be undone.</strong> It deletes every account, manufacturer, agency, vehicle, customer, order and payment, and the vehicle copies in Sync.</p>
-        <p>The admin login, the results of earlier load tests and the monitoring data stay.</p>
+      <app-confirm title="Wipe all data?" confirmLabel="Wipe all data" busyLabel="Wipingâ€¦" [action]="wiping" (confirmed)="wipe()" (closed)="asking.set(false)">
+        <p><strong>This can't be undone.</strong> It deletes every account (also the admin accounts made here), manufacturer, agency, vehicle, customer, order and payment, and the vehicle copies in Sync.</p>
+        <p>The admin from the settings, the results of earlier load tests and the monitoring data stay.</p>
         <label>Wipe password <input type="password" [(ngModel)]="password" required autocomplete="off" /></label>
       </app-confirm>
     }

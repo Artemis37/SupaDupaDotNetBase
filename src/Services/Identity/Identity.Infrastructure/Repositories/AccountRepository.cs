@@ -1,3 +1,4 @@
+using Identity.Domain.Enums;
 using Identity.Domain.Models;
 using Identity.Domain.Repositories;
 using Identity.Infrastructure.Data;
@@ -17,5 +18,14 @@ public class AccountRepository : EfRepository<Account, AccountDbContext>, IAccou
         return await Set
             .AsNoTracking()
             .FirstOrDefaultAsync(a => a.Username == username);
+    }
+
+    public async Task<List<Account>> GetByRoleAsync(AccountRole role)
+    {
+        return await Set
+            .AsNoTracking()
+            .Where(a => a.Role == role)
+            .OrderBy(a => a.Username)
+            .ToListAsync();
     }
 }

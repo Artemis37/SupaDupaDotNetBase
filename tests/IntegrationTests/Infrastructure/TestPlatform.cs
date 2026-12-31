@@ -20,6 +20,7 @@ public sealed class TestPlatform : IAsyncDisposable
     public const string Password = "Str0ng!Passw0rd";
     public const string AdminUsername = "admin";
     public const string WipePassword = "Wipe-Test-1";
+    public const string LabPassword = "Lab-Test-1";
     public static readonly string[] AgencyShardNames = { "agency-shard-1", "agency-shard-2" };
 
     private static long _vinCounter = Random.Shared.NextInt64(10_000_000_000, 90_000_000_000);
@@ -46,7 +47,8 @@ public sealed class TestPlatform : IAsyncDisposable
         {
             ["ConnectionStrings:Identity"] = CreateDatabase("identity"),
             ["Admin:Username"] = AdminUsername,
-            ["Admin:Password"] = Password
+            ["Admin:Password"] = Password,
+            ["LabPassword"] = LabPassword
         }), TestSchema.CreateIdentityAsync);
 
         ManufacturerApi = new ServiceFactory<Manufacturer.Api.Controllers.CatalogController>(With(common, new()
