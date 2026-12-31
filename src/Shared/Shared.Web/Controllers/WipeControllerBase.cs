@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Shared.Application.Models;
@@ -22,8 +23,11 @@ public class WipeRequest
 public abstract class WipeControllerBase : ApiControllerBase
 {
     // @ADR-main-control-003
-    /// <summary>Guards against a mistaken click. It is no secret: other people are kept out by the admin login.</summary>
-    public const string WipePassword = "Password@1";
+    /// <summary>
+    /// The setting with the wipe password. It guards against a mistaken click; other people are kept out by the admin login.
+    /// A service without this setting can't be wiped.
+    /// </summary>
+    public const string WipePasswordSetting = "WipePassword";
 
     protected abstract Task WipeAsync();
 
@@ -34,7 +38,13 @@ public abstract class WipeControllerBase : ApiControllerBase
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Wipe([FromBody] WipeRequest request)
     {
-        if (request.Password != WipePassword)
+        var wipePassword = HttpContext.RequestServices.GetRequiredService<IConfiguration>()[WipePasswordSetting];
+        if (string.IsNullOrEmpty(wipePassword))
+        {
+            return Failure("This service has no wipe password in its settings. Nothing was deleted.");
+        }
+
+        if (request.Password != wipePassword)
         {
             return Failure("The wipe password is wrong. Nothing was deleted.");
         }

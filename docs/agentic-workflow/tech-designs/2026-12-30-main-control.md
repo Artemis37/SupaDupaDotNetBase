@@ -28,8 +28,9 @@ flowchart LR
 - `ADR-main-control-002`: the SQL of the seeder's wipe moves to `Shared.Infrastructure`, and both use it
   - Why: it already does what is needed in one transaction: drop the foreign keys, truncate, put the keys back.
   - Accepted: it only runs on SQL Server, so the tests on SQLite replace it, like they replace the provider. The real SQL is checked against a SQL Server by hand.
-- `ADR-main-control-003`: the password is a constant in the code, not a setting
+- `ADR-main-control-003`: the password is the setting `WipePassword` of each service (changed on 2026-12-31, it was a constant in the code)
   - Why: the user asked for it. It guards against a mistaken click; the admin login guards against other people.
+  - Accepted: it has to be the same in six services. One without it refuses every wipe.
 - Order: Identity first, so that nobody logs in anymore; Sync last, so that it can't copy vehicles that are about to go.
 
 ### UI design

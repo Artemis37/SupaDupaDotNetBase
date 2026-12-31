@@ -125,6 +125,7 @@ by a global query filter. Only the figures of the dashboard are read without it,
 | `Sharding:Shards[]` (`Name`, `ConnectionString`) | Agency | One entry per shard. The **name** is what is hashed onto the ring, so never rename a shard that holds data. |
 | `Sharding:VirtualNodesPerShard` | Agency | Points per shard on the ring (default 150). |
 | `Admin` (`Username`, `Password`) | Identity | The admin login. Leave out for no admin. |
+| `WipePassword` | all except LoadTest | The password the admin enters to delete all data. Must be identical in every service, because the Lab sends one password to all. A service without it refuses every wipe. |
 | `Sync` (`Interval`, `BatchSize`, `Enabled`) | Sync | Pause between scheduled syncs (`00:05:00`), vehicles per call, and whether the schedule is on at startup. |
 | `Services:{Name}:BaseUrl`, `TimeoutSeconds` | Sync, Sales, LoadTest | Addresses of the services they call. |
 | `Services:Manufacturer:BaseUrl` | Agency | URL of the Manufacturer service (`https://localhost:7102` in development). |

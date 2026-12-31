@@ -17,7 +17,7 @@ never deals with CORS or the dev certificate.
 
 To begin with an empty database, open **Lab → Main control** and press **Make demo data**. It needs no login.
 To empty all databases again, press **Wipe all data** at the bottom of that page. It needs the admin login and the wipe password `Password@1`
-(`WipePassword` in `src/Shared/Shared.Web/Controllers/WipeControllerBase.cs`). The results of earlier load tests and the monitoring data stay.
+(`WipePassword` in the `appsettings.Development.json` of each service, the same in all). The results of earlier load tests and the monitoring data stay.
 
 ## Areas
 

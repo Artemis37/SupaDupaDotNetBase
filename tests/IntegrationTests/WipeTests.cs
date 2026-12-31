@@ -3,6 +3,7 @@ using Agency.Infrastructure.Data;
 using Identity.Infrastructure.Data;
 using IntegrationTests.Infrastructure;
 using Manufacturer.Infrastructure.Data;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Payment.Api.Data;
@@ -17,7 +18,7 @@ namespace IntegrationTests;
 [TestFixture]
 public class WipeTests
 {
-    private const string WipePassword = "Password@1";
+    private const string WipePassword = TestPlatform.WipePassword;
 
     private TestPlatform _platform;
 
@@ -49,7 +50,7 @@ public class WipeTests
 
     // @BR-main-control-002 @ADR-main-control-003
     [TestCase("wrong", "The wipe password is wrong. Nothing was deleted.")]
-    [TestCase("password@1", "The wipe password is wrong. Nothing was deleted.")]
+    [TestCase("wipe-test-1", "The wipe password is wrong. Nothing was deleted.")]
     [TestCase("", "Validation failed")]
     public async Task Wipe_without_the_right_password_deletes_nothing(string password, string message)
     {
@@ -64,6 +65,19 @@ public class WipeTests
         }
 
         Assert.That(await CountRowsAsync(), Is.EqualTo(before));
+    }
+
+    // @BR-main-control-002 @ADR-main-control-003
+    [Test]
+    public async Task A_service_without_a_wipe_password_in_its_settings_refuses_every_wipe()
+    {
+        await using var withoutPassword = _platform.PaymentApi.WithWebHostBuilder(builder => builder.UseSetting("WipePassword", ""));
+        var client = new ApiClient(withoutPassword.CreateClient(), await _platform.LoginAsAdminAsync());
+
+        var wipe = await client.PostAsync<object>("api/wipe", new { password = WipePassword });
+
+        Assert.That(wipe.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(wipe.Message, Is.EqualTo("This service has no wipe password in its settings. Nothing was deleted."));
     }
 
     // @BR-main-control-004
