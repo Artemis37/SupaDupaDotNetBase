@@ -61,4 +61,4 @@ status: ready
 
 - [x] READMEs, `.http` files, known problems
 - [x] Check in the browser: 1280 and 375 px, light and dark, a service stopped, no login
-- [ ] Review the whole change, merge into `migrate-to-independant-services`
+- [x] Review the whole change, merge into `migrate-to-independant-services`

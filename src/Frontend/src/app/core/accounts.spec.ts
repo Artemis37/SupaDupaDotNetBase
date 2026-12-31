@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { addSession, firstSession, forget, readStored, select, selectedSession, withChoicesOf } from './accounts.ts';
+import { addSession, firstSession, forget, keepRole, readStored, select, selectedSession, withChoicesOf } from './accounts.ts';
 import type { Area, Session, StoredAccounts } from './accounts.ts';
 
 const account = (username: string, role: Session['role'], token = `${username}-token`): Session => ({
@@ -100,6 +100,16 @@ describe('forgetting an account', () => {
     assert.deepEqual(state.sessions, [toyota, honda, saigon, admin]);
     assert.deepEqual(state.selected, { manufacturer: 'toyota', labAdmin: 'admin' });
     assert.equal(selectedSession(state, 'agency'), null);
+  });
+});
+
+describe('after a wipe', () => {
+  // @BR-main-control-006
+  it('keeps only the accounts of the given role, and their choices', () => {
+    const state = keepRole(all, 'Admin');
+
+    assert.deepEqual(state, { sessions: [admin], selected: { labAdmin: 'admin' } });
+    assert.equal(all.sessions.length, 5);
   });
 });
 

@@ -40,6 +40,9 @@ _Avoid_: stress test, benchmark
 **Load-test mode**:
 The state in which the APIs accept any number of requests and run within a **Hardware limit**, so that a **Load test** gives useful results.
 
+**Main control**:
+The part of the **Lab** that makes test data and holds the **Wipe**.
+
 **Monitoring**:
 The programs that collect and show what this project's services do, seen in Kibana.
 _Avoid_: observability stack
@@ -81,3 +84,7 @@ _Avoid_: inventory
 **Target rate**:
 The requests per second the admin asked a **Load test** to send.
 _Avoid_: rate
+
+**Wipe**:
+Deleting all data of all services at once, so that work starts from nothing. The results of a **Load test** and the **Monitoring** data stay.
+_Avoid_: reset, clear

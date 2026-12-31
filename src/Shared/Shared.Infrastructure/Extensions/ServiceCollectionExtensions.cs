@@ -12,6 +12,7 @@ namespace Shared.Infrastructure.Extensions
         public static IServiceCollection AddSharedInfrastructure(this IServiceCollection services)
         {
             services.TryAddSingleton<DbProviderConfigurator>(DbProviderConfigurators.SqlServer);
+            services.TryAddSingleton<DatabaseWiper>(DatabaseWipe.SqlServer);
 
             return services;
         }

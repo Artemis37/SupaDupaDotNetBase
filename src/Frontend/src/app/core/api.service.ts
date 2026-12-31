@@ -39,6 +39,7 @@ import {
   VehicleModelDto,
   VehicleStatus,
   VehicleType,
+  WipedService,
 } from './models';
 
 const SERVICE_LABEL: Record<ServiceName, string> = {
@@ -51,6 +52,8 @@ const SERVICE_LABEL: Record<ServiceName, string> = {
   loadtest: 'LoadTest',
 };
 
+const UNREACHABLE = [0, 502, 504];
+
 /** A failed call, flattened from the ApiResponse error envelope (or a network failure). */
 export class ApiError extends Error {
   constructor(
@@ -62,12 +65,16 @@ export class ApiError extends Error {
     super(message);
   }
 
+  /** Nothing answered. 502 and 504 come from the dev server's proxy when nothing answers behind it. */
+  get unreachable(): boolean {
+    return UNREACHABLE.includes(this.status);
+  }
+
   static from(error: unknown, service?: ServiceName): ApiError {
     if (error instanceof ApiError) return error;
     if (!(error instanceof HttpErrorResponse)) return new ApiError(error instanceof Error ? error.message : String(error), 0);
 
-    // 502 and 504 come from the dev server's proxy when nothing answers behind it.
-    if ([0, 502, 504].includes(error.status)) {
+    if (UNREACHABLE.includes(error.status)) {
       return new ApiError(`The ${service ? SERVICE_LABEL[service] + ' ' : ''}service can't be reached right now. Try again in a moment.`, error.status);
     }
 
@@ -252,6 +259,12 @@ export class ApiService {
 
   setPaymentMode(mode: PaymentMode) {
     return this.send<PaymentMode>('PUT', 'payment', '/api/payment-mode', { mode });
+  }
+
+  // @ADR-main-control-001
+  /** Deletes all data of one service. */
+  wipe(service: WipedService, password: string) {
+    return this.send<unknown>('POST', service, '/api/wipe', { password });
   }
 
   // ---------- Admin: load tests ----------

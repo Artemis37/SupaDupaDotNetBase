@@ -92,3 +92,12 @@ Authorization: Bearer {{AgencyToken}}
 ### Dashboard: the agencies with the most vehicles in stock
 GET {{Agency_HostAddress}}/api/market/stock
 Authorization: Bearer {{AgencyToken}}
+
+### Delete ALL data of this service (token of the admin). The Lab does this for every service
+POST {{Agency_HostAddress}}/api/wipe
+Authorization: Bearer paste-admin-token-here
+Content-Type: application/json
+
+{
+  "password": "Password@1"
+}

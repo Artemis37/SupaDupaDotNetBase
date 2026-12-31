@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Area } from '../../core/accounts';
 import { ApiFactory, ApiService } from '../../core/api.service';
@@ -10,27 +10,35 @@ import { StatusComponent } from '../../shared/status';
 import { LabImportById } from './import-by-id';
 import { LabMockVehicles } from './mock-vehicles';
 import { randomVin } from './vin';
+import { LabWipe } from './wipe';
 
 const DEMO_PASSWORD = 'Password@1';
 
-/** Three ways to get data. The first needs no login, the others have the account of their own card. */
+// @BR-main-control-007
+/** Three ways to get data, and the way to get rid of all of it. The first needs no login, the others have the account of their own card. */
 @Component({
-  selector: 'app-demo-data-page',
+  selector: 'app-main-control-page',
   imports: [RouterLink, AreaComponent, StatusComponent],
-  templateUrl: './demo-data.html',
+  templateUrl: './main-control.html',
 })
-export class DemoDataPage {
+export class MainControlPage {
   private readonly apis = inject(ApiFactory);
   private readonly session = inject(SessionService);
 
   protected readonly mockVehicles = LabMockVehicles;
   protected readonly importById = LabImportById;
+  protected readonly wipe = LabWipe;
 
   protected readonly password = DEMO_PASSWORD;
   protected readonly making = new Action();
   protected readonly steps = signal<string[]>([]);
   /** The usernames of the pair that was just made. */
   protected readonly pair = signal<{ manufacturer: string; agency: string } | null>(null);
+  /** The result of the last pair is gone once its accounts are: after a wipe, or when they are forgotten. */
+  protected readonly showsResult = computed(() => {
+    const manufacturer = this.pair()?.manufacturer;
+    return !manufacturer || this.session.accounts('Manufacturer').some((account) => account.username === manufacturer);
+  });
 
   // @BR-platform-ui-024
   protected async makePair(): Promise<void> {

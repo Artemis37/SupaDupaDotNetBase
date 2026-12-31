@@ -211,7 +211,7 @@ npm install
 npm start   # http://localhost:4200
 ```
 
-The dev server proxies to the services' HTTP ports (5101 to 5107). **Lab → Demo data** makes a manufacturer
+The dev server proxies to the services' HTTP ports (5101 to 5107). **Lab → Main control** makes a manufacturer
 and an agency with sample data, without a login. Each area remembers its own account. The button **Request log** shows the
 requests and responses. See [src/Frontend/README.md](src/Frontend/README.md).
 
@@ -305,6 +305,7 @@ dotnet test SupaDupaDotNetBase.slnx
 | Sales | `GET/POST api/orders` | Agency |
 | Payment | `GET/POST api/payments` | Agency |
 | Payment | `GET/PUT api/payment-mode` | Admin |
+| All except LoadTest | `POST api/wipe` (deletes all data of the service, needs the wipe password) | Admin |
 | LoadTest | `GET/POST api/load-tests`, `POST api/load-tests/{id}/stop` | Admin |
 | LoadTest | `PUT api/load-test-mode`, `PUT api/load-test-mode/limits` | Admin |
 

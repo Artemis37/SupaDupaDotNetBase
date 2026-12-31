@@ -15,7 +15,9 @@ The services have to be running. Either the compose stacks in `docker/` (see the
 `/svc/sync`, `/svc/sales`, `/svc/payment` and `/svc/loadtest` to the ports 5101 to 5107 (see `proxy.conf.json`), so the browser
 never deals with CORS or the dev certificate.
 
-To begin with an empty database, open **Lab → Demo data** and press **Make demo data**. It needs no login.
+To begin with an empty database, open **Lab → Main control** and press **Make demo data**. It needs no login.
+To empty all databases again, press **Wipe all data** at the bottom of that page. It needs the admin login and the wipe password `Password@1`
+(`WipePassword` in `src/Shared/Shared.Web/Controllers/WipeControllerBase.cs`). The results of earlier load tests and the monitoring data stay.
 
 ## Areas
 
@@ -54,9 +56,10 @@ A new account makes its profile first. Something that is still used can't be del
 
 | Section | What it does | Account |
 |---------|--------------|---------|
-| Demo data | Make a manufacturer and an agency, both with the password `Password@1` | None |
+| Main control | Make a manufacturer and an agency, both with the password `Password@1` | None |
 | | Add mock vehicles | Admin |
 | | Import vehicles by their ids | Agency |
+| | Wipe all data of all services, with the wipe password | Admin |
 | Sync and payments | Sync now, start or stop the schedule, and choose how the fake payment provider behaves | Admin |
 | Load tests | Load-test mode, hardware limits, run a load test, and the latest results | Admin |
 | Sale across services | Sell a vehicle, and compare what Sales and Payment each recorded | Agency |

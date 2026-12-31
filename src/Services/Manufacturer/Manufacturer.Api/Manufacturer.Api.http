@@ -104,3 +104,12 @@ Authorization: Bearer {{ManufacturerToken}}
 ### Dashboard: the manufacturers with the most vehicles in stock
 GET {{Manufacturer_HostAddress}}/api/market/stock
 Authorization: Bearer {{ManufacturerToken}}
+
+### Delete ALL data of this service (token of the admin). The Lab does this for every service
+POST {{Manufacturer_HostAddress}}/api/wipe
+Authorization: Bearer paste-admin-token-here
+Content-Type: application/json
+
+{
+  "password": "Password@1"
+}

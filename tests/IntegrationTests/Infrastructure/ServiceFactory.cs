@@ -42,6 +42,7 @@ public sealed class ServiceFactory<TEntryPoint> : WebApplicationFactory<TEntryPo
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<DbProviderConfigurator>((options, connectionString) => options.UseSqlite(connectionString));
+            services.AddSingleton<DatabaseWiper>(WipeSqliteAsync);
             _configureServices?.Invoke(services);
         });
     }
@@ -51,5 +52,16 @@ public sealed class ServiceFactory<TEntryPoint> : WebApplicationFactory<TEntryPo
         var host = base.CreateHost(builder);
         _createSchema(host.Services).GetAwaiter().GetResult();
         return host;
+    }
+
+    private static async Task WipeSqliteAsync(DbContext db)
+    {
+        var deletes = db.Model.GetEntityTypes().Select(e => e.GetTableName()).Distinct().Select(table => $"DELETE FROM \"{table}\";");
+
+        // One connection for all three: SQLite keeps the switch per connection.
+        await db.Database.OpenConnectionAsync();
+        await db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF;");
+        await db.Database.ExecuteSqlRawAsync(string.Concat(deletes));
+        await db.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = ON;");
     }
 }
